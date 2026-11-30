@@ -1,11 +1,18 @@
 "use client";
 
 import { useId } from "react";
+import { EMPTY_OTHER_CHILD } from "./form-types";
 import type { FormData, OtherChild } from "./form-types";
 import { FileUpload } from "./file-upload";
 import type { UploadedFile } from "./file-upload";
 import { RequiredMark, FieldError, fieldBorder, inputClass } from "./field-ui";
 import { ESCOLAS } from "@/lib/data/escolas";
+import {
+  IDADE_MORADIA,
+  IDADE_TRABALHO,
+  SITUACOES_ESTUDO,
+  idadeEm,
+} from "@/lib/data/outros-filhos";
 
 interface Step1Props {
   data: FormData;
@@ -24,10 +31,7 @@ export function Step1Applicant({ data, onChange, errors }: Step1Props) {
 
   const addChild = () => {
     onChange({
-      outros_filhos: [
-        ...data.outros_filhos,
-        { nome: "", cpf: "", nascimento: "" },
-      ],
+      outros_filhos: [...data.outros_filhos, { ...EMPTY_OTHER_CHILD }],
     });
   };
 
@@ -292,76 +296,21 @@ export function Step1Applicant({ data, onChange, errors }: Step1Props) {
           Outros Filhos
         </h2>
         <p className="mb-6 text-sm text-muted">
-          Informe os demais filhos que não estão na escola. Ao adicionar um
-          filho, nome, CPF e data de nascimento são obrigatórios.
+          Informe os demais filhos que não estudam no colégio. Saber onde estudam
+          e se já trabalham nos ajuda a entender o orçamento da família.
         </p>
 
-        {data.outros_filhos.length > 0 && (
-          <div className="mb-2 grid grid-cols-[1fr_160px_140px_32px] gap-2.5 text-[11px] font-medium uppercase tracking-widest text-muted max-sm:hidden">
-            <span>
-              Nome completo<RequiredMark />
-            </span>
-            <span>
-              CPF<RequiredMark />
-            </span>
-            <span>
-              Nascimento<RequiredMark />
-            </span>
-            <span />
-          </div>
-        )}
-
         <div data-testid="filhos-list">
-          {data.outros_filhos.map((child, i) => {
-            const nomeError = errors[`filho_${i}_nome`];
-            const cpfError = errors[`filho_${i}_cpf`];
-            const nascError = errors[`filho_${i}_nascimento`];
-            return (
-              <div key={i} className="mb-2.5">
-                <div className="grid grid-cols-[1fr_160px_140px_32px] items-start gap-2.5 max-sm:grid-cols-1">
-                  <input
-                    type="text"
-                    placeholder="Nome completo"
-                    aria-label={`Nome completo do filho ${i + 1}`}
-                    aria-invalid={nomeError ? true : undefined}
-                    value={child.nome}
-                    onChange={(e) => updateChild(i, "nome", e.target.value)}
-                    className={`w-full rounded-md border px-3 py-2.5 text-[15px] text-fg outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 ${fieldBorder(!!nomeError)}`}
-                    data-testid={`filho-nome-${i}`}
-                  />
-                  <input
-                    type="text"
-                    placeholder="CPF"
-                    aria-label={`CPF do filho ${i + 1}`}
-                    aria-invalid={cpfError ? true : undefined}
-                    value={child.cpf}
-                    onChange={(e) => updateChild(i, "cpf", e.target.value)}
-                    className={`w-full rounded-md border px-3 py-2.5 text-[15px] text-fg outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 ${fieldBorder(!!cpfError)}`}
-                    data-testid={`filho-cpf-${i}`}
-                  />
-                  <input
-                    type="date"
-                    aria-label={`Data de nascimento do filho ${i + 1}`}
-                    aria-invalid={nascError ? true : undefined}
-                    value={child.nascimento}
-                    onChange={(e) => updateChild(i, "nascimento", e.target.value)}
-                    className={`w-full rounded-md border px-3 py-2.5 text-[15px] text-fg outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 ${fieldBorder(!!nascError)}`}
-                    data-testid={`filho-nascimento-${i}`}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => removeChild(i)}
-                    className="grid h-9 w-9 place-items-center rounded-md border border-border bg-surface text-lg text-muted transition-colors hover:border-danger hover:text-danger"
-                    title="Remover"
-                    data-testid="remove-child"
-                  >
-                    &times;
-                  </button>
-                </div>
-                <FieldError error={nomeError || cpfError || nascError} />
-              </div>
-            );
-          })}
+          {data.outros_filhos.map((child, i) => (
+            <OtherChildCard
+              key={i}
+              index={i}
+              child={child}
+              errors={errors}
+              onChange={(field, value) => updateChild(i, field, value)}
+              onRemove={() => removeChild(i)}
+            />
+          ))}
         </div>
         <button
           type="button"
@@ -371,6 +320,169 @@ export function Step1Applicant({ data, onChange, errors }: Step1Props) {
         >
           + Adicionar filho
         </button>
+      </div>
+    </div>
+  );
+}
+
+const childLabelClass = "mb-1 block text-xs font-medium tracking-wide text-muted";
+const childInputClass = (hasError: boolean) =>
+  `w-full rounded-md border px-3 py-2.5 text-sm text-fg outline-none focus:border-accent focus:ring-2 focus:ring-accent/20 ${fieldBorder(hasError)}`;
+
+function OtherChildCard({
+  index: i,
+  child,
+  errors,
+  onChange,
+  onRemove,
+}: {
+  index: number;
+  child: OtherChild;
+  errors: Record<string, string>;
+  onChange: (field: keyof OtherChild, value: string) => void;
+  onRemove: () => void;
+}) {
+  const idade = idadeEm(child.nascimento);
+  const perguntaTrabalho = idade !== null && idade >= IDADE_TRABALHO;
+  const perguntaMoradia = idade !== null && idade >= IDADE_MORADIA;
+  const estuda = child.estuda === "publica" || child.estuda === "particular";
+  const err = (field: keyof OtherChild) => errors[`filho_${i}_${field}`];
+
+  const text = (
+    field: "nome" | "cpf" | "escola_nome" | "escola_mensalidade" | "renda_mensal",
+    label: string,
+    opts: { required?: boolean; placeholder?: string; money?: boolean; className?: string } = {}
+  ) => (
+    <div className={opts.className}>
+      <label htmlFor={`filho-${field}-${i}`} className={childLabelClass}>
+        {label}
+        {opts.required && <RequiredMark />}
+      </label>
+      <input
+        id={`filho-${field}-${i}`}
+        type="text"
+        inputMode={opts.money ? "decimal" : undefined}
+        placeholder={opts.placeholder}
+        aria-invalid={err(field) ? true : undefined}
+        value={child[field]}
+        onChange={(e) => onChange(field, e.target.value)}
+        className={childInputClass(!!err(field))}
+        data-testid={`filho-${field.replace(/_/g, "-")}-${i}`}
+      />
+      <FieldError error={err(field)} />
+    </div>
+  );
+
+  const choice = (
+    field: "estuda" | "trabalha" | "mora_com_familia",
+    label: string,
+    options: Array<{ value: string; label: string }>
+  ) => (
+    <div>
+      <label htmlFor={`filho-${field}-${i}`} className={childLabelClass}>
+        {label}
+        <RequiredMark />
+      </label>
+      <select
+        id={`filho-${field}-${i}`}
+        aria-invalid={err(field) ? true : undefined}
+        value={child[field]}
+        onChange={(e) => onChange(field, e.target.value)}
+        className={childInputClass(!!err(field))}
+        data-testid={`filho-${field.replace(/_/g, "-")}-${i}`}
+      >
+        <option value="">Selecione</option>
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      <FieldError error={err(field)} />
+    </div>
+  );
+
+  const SIM_NAO = [
+    { value: "sim", label: "Sim" },
+    { value: "nao", label: "Não" },
+  ];
+
+  return (
+    <div
+      className="mb-4 rounded-lg border border-border bg-surface p-5"
+      data-testid={`filho-card-${i}`}
+    >
+      <div className="mb-4 flex items-center justify-between">
+        <span className="text-sm font-medium tracking-wide text-muted">
+          Filho {i + 1}
+          {idade !== null && ` · ${idade} ${idade === 1 ? "ano" : "anos"}`}
+        </span>
+        <button
+          type="button"
+          onClick={onRemove}
+          className="grid h-9 w-9 place-items-center rounded-md border border-border bg-surface text-lg text-muted transition-colors hover:border-danger hover:text-danger"
+          title="Remover filho"
+          aria-label={`Remover filho ${i + 1}`}
+          data-testid="remove-child"
+        >
+          &times;
+        </button>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3.5 max-sm:grid-cols-1">
+        {text("nome", "Nome completo", {
+          required: true,
+          placeholder: "Nome completo",
+          className: "col-span-full max-sm:col-span-1",
+        })}
+        {text("cpf", "CPF", { required: true, placeholder: "000.000.000-00" })}
+        <div>
+          <label htmlFor={`filho-nascimento-${i}`} className={childLabelClass}>
+            Data de nascimento<RequiredMark />
+          </label>
+          <input
+            id={`filho-nascimento-${i}`}
+            type="date"
+            aria-invalid={err("nascimento") ? true : undefined}
+            value={child.nascimento}
+            onChange={(e) => onChange("nascimento", e.target.value)}
+            className={childInputClass(!!err("nascimento"))}
+            data-testid={`filho-nascimento-${i}`}
+          />
+          <FieldError error={err("nascimento")} />
+        </div>
+
+        <div className="col-span-full max-sm:col-span-1">
+          {choice("estuda", "Estuda atualmente?", SITUACOES_ESTUDO)}
+        </div>
+        {estuda &&
+          text("escola_nome", "Nome da escola ou faculdade", {
+            placeholder: "Ex.: E.E. Prof. João da Silva",
+            className: child.estuda === "particular" ? undefined : "col-span-full max-sm:col-span-1",
+          })}
+        {child.estuda === "particular" &&
+          text("escola_mensalidade", "Mensalidade (R$)", {
+            required: true,
+            placeholder: "0,00",
+            money: true,
+          })}
+
+        {perguntaTrabalho && (
+          <>
+            {choice("trabalha", "Trabalha ou tem renda própria?", SIM_NAO)}
+            {child.trabalha === "sim" ? (
+              text("renda_mensal", "Renda mensal (R$)", {
+                required: true,
+                placeholder: "0,00",
+                money: true,
+              })
+            ) : (
+              <div className="max-sm:hidden" />
+            )}
+          </>
+        )}
+        {perguntaMoradia &&
+          choice("mora_com_familia", "Mora na mesma casa que a família?", SIM_NAO)}
       </div>
     </div>
   );

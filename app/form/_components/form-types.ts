@@ -1,10 +1,32 @@
 import type { UploadedFile } from "./file-upload";
+import type { SituacaoEstudo } from "@/lib/data/outros-filhos";
 
 export interface OtherChild {
   nome: string;
   cpf: string;
   nascimento: string;
+  /** "" enquanto a família não responde. */
+  estuda: "" | SituacaoEstudo;
+  escola_nome: string;
+  escola_mensalidade: string;
+  /** Perguntado a partir de IDADE_TRABALHO. */
+  trabalha: "" | "sim" | "nao";
+  renda_mensal: string;
+  /** Perguntado a partir de IDADE_MORADIA. */
+  mora_com_familia: "" | "sim" | "nao";
 }
+
+export const EMPTY_OTHER_CHILD: OtherChild = {
+  nome: "",
+  cpf: "",
+  nascimento: "",
+  estuda: "",
+  escola_nome: "",
+  escola_mensalidade: "",
+  trabalha: "",
+  renda_mensal: "",
+  mora_com_familia: "",
+};
 
 export interface Student {
   nome: string;
@@ -222,6 +244,10 @@ export function restoreDraft(draft: unknown, fallbackEmail = ""): FormData {
     docCertidao: files(a.docCertidao),
   }));
   if (restored.alunos.length === 0) restored.alunos = [...INITIAL_FORM_DATA.alunos];
+  // Rascunhos de antes das perguntas sobre estudo e renda não têm esses campos.
+  restored.outros_filhos = (restored.outros_filhos as unknown[])
+    .filter(isRecord)
+    .map((c) => ({ ...EMPTY_OTHER_CHILD, ...(c as Partial<OtherChild>) }));
   if (!restored.email) restored.email = fallbackEmail;
   return restored;
 }

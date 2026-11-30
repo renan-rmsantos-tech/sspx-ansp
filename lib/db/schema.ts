@@ -238,8 +238,19 @@ export const otherChildren = pgTable(
     nome: text("nome").notNull(),
     cpf: text("cpf"),
     nascimento: date("nascimento", { mode: "string" }).notNull(),
+    // Situação escolar, trabalho e moradia ajudam a entender o orçamento da
+    // família. Nulos em solicitações enviadas antes desses campos existirem.
+    estuda: text("estuda").$type<"nao" | "publica" | "particular">(),
+    escola_nome: text("escola_nome"),
+    escola_mensalidade: numeric("escola_mensalidade", { precision: 12, scale: 2, mode: "number" }),
+    trabalha: boolean("trabalha"),
+    renda_mensal: numeric("renda_mensal", { precision: 12, scale: 2, mode: "number" }),
+    mora_com_familia: boolean("mora_com_familia"),
   },
-  (t) => [index("other_children_application_id_idx").on(t.application_id)]
+  (t) => [
+    index("other_children_application_id_idx").on(t.application_id),
+    check("other_children_estuda_check", sql`${t.estuda} in ('nao', 'publica', 'particular')`),
+  ]
 );
 
 export const vehicles = pgTable(

@@ -1,3 +1,4 @@
+import { rotuloEstudo } from "@/lib/data/outros-filhos";
 import { COMMUNICATION_FONTS } from "@/lib/documents/communication-fonts";
 import { DocumentFooterView, institutionalFooterPageStyle } from "./document-footer";
 import {
@@ -53,6 +54,12 @@ export interface ApplicationPdfData {
     nome: string;
     cpf?: string | null;
     nascimento?: string | null;
+    estuda?: string | null;
+    escola_nome?: string | null;
+    escola_mensalidade?: number | null;
+    trabalha?: boolean | null;
+    renda_mensal?: number | null;
+    mora_com_familia?: boolean | null;
   }>;
   vehicles: Array<{ marca: string; modelo: string; ano: string }>;
   collaboration?: {
@@ -154,6 +161,25 @@ function fmtCurrency(v?: number | null): string {
   }).format(v);
 }
 
+function childDetails(ch: ApplicationPdfData["other_children"][number]): string {
+  const parts: string[] = [];
+  const estudo = rotuloEstudo(ch.estuda);
+  if (estudo) {
+    let texto = estudo;
+    if (ch.escola_nome) texto += ` (${ch.escola_nome})`;
+    if (ch.escola_mensalidade != null) texto += `, mensalidade ${fmtCurrency(ch.escola_mensalidade)}`;
+    parts.push(texto);
+  }
+  if (ch.trabalha === true) {
+    parts.push(`Trabalha, renda de ${fmtCurrency(ch.renda_mensal)}`);
+  } else if (ch.trabalha === false) {
+    parts.push("Não trabalha");
+  }
+  if (ch.mora_com_familia === true) parts.push("Mora com a família");
+  if (ch.mora_com_familia === false) parts.push("Não mora com a família");
+  return parts.join(" · ");
+}
+
 function fmtDate(v?: string | null): string {
   if (!v) return "—";
   const d = new Date(v);
@@ -244,10 +270,13 @@ function ApplicationDocument({ data }: { data: ApplicationPdfData }) {
           <>
             <Text style={styles.sectionTitle}>Outros Filhos</Text>
             {data.other_children.map((ch, i) => (
-              <Text key={i}>
-                • {ch.nome} — {fmtDate(ch.nascimento)}
-                {ch.cpf ? ` (CPF: ${ch.cpf})` : ""}
-              </Text>
+              <View key={i} style={{ marginBottom: 3 }}>
+                <Text>
+                  • {ch.nome} — {fmtDate(ch.nascimento)}
+                  {ch.cpf ? ` (CPF: ${ch.cpf})` : ""}
+                </Text>
+                {childDetails(ch) && <Text style={styles.muted}>{"   "}{childDetails(ch)}</Text>}
+              </View>
             ))}
           </>
         )}

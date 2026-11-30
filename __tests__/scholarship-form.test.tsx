@@ -354,7 +354,7 @@ describe("ScholarshipForm", () => {
     expect(screen.getByText("E-mail inválido")).toBeInTheDocument();
   });
 
-  it("step 1 requires nome, CPF and birth date for each other child", async () => {
+  it("step 1 requires nome, CPF, birth date and schooling for each other child", async () => {
     render(<ScholarshipForm />);
     await fillStep1();
     fireEvent.click(screen.getByTestId("add-child"));
@@ -362,6 +362,7 @@ describe("ScholarshipForm", () => {
 
     expect(screen.getByTestId("step-1")).toBeInTheDocument();
     expect(screen.getByTestId("filho-nome-0")).toHaveClass("border-danger");
+    expect(screen.getByTestId("filho-estuda-0")).toHaveClass("border-danger");
 
     // fill the child → advances
     fireEvent.change(screen.getByTestId("filho-nome-0"), {
@@ -373,6 +374,32 @@ describe("ScholarshipForm", () => {
     fireEvent.change(screen.getByTestId("filho-nascimento-0"), {
       target: { value: "2015-05-10" },
     });
+    fireEvent.change(screen.getByTestId("filho-estuda-0"), {
+      target: { value: "publica" },
+    });
+    fireEvent.click(screen.getByTestId("btn-next"));
+    expect(screen.getByTestId("step-2")).toBeInTheDocument();
+  });
+
+  it("step 1 asks a working adult child for the income and whether they live at home", async () => {
+    render(<ScholarshipForm />);
+    await fillStep1();
+    fireEvent.click(screen.getByTestId("add-child"));
+    fireEvent.change(screen.getByTestId("filho-nome-0"), { target: { value: "Clara Silva" } });
+    fireEvent.change(screen.getByTestId("filho-cpf-0"), { target: { value: "529.982.247-25" } });
+    fireEvent.change(screen.getByTestId("filho-nascimento-0"), {
+      target: { value: `${new Date().getFullYear() - 20}-01-01` },
+    });
+    fireEvent.change(screen.getByTestId("filho-estuda-0"), { target: { value: "nao" } });
+    fireEvent.change(screen.getByTestId("filho-trabalha-0"), { target: { value: "sim" } });
+    fireEvent.click(screen.getByTestId("btn-next"));
+
+    expect(screen.getByTestId("step-1")).toBeInTheDocument();
+    expect(screen.getByTestId("filho-renda-mensal-0")).toHaveClass("border-danger");
+    expect(screen.getByTestId("filho-mora-com-familia-0")).toHaveClass("border-danger");
+
+    fireEvent.change(screen.getByTestId("filho-renda-mensal-0"), { target: { value: "2.100,00" } });
+    fireEvent.change(screen.getByTestId("filho-mora-com-familia-0"), { target: { value: "sim" } });
     fireEvent.click(screen.getByTestId("btn-next"));
     expect(screen.getByTestId("step-2")).toBeInTheDocument();
   });

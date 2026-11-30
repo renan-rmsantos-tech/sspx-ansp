@@ -144,6 +144,49 @@ describe("submitApplication", () => {
     expect(inserted.map((row) => row.table)).not.toContain(otherChildren);
   });
 
+  it("stores where each other child studies, works and lives", async () => {
+    await submitApplication({
+      ...validInput(),
+      outros_filhos: [
+        {
+          nome: "Clara Silva",
+          cpf: "527.194.360-70",
+          nascimento: "2004-11-21",
+          estuda: "particular",
+          escola_nome: " Faculdade de Itatiba ",
+          escola_mensalidade: 890,
+          trabalha: true,
+          renda_mensal: 2100,
+          mora_com_familia: true,
+        },
+        // Respostas que não se aplicam à situação são descartadas.
+        { nome: "Pedro Silva", nascimento: "2015-03-20", estuda: "nao", escola_nome: "Ignorada", escola_mensalidade: 10 },
+      ],
+    });
+
+    expect(inserted.filter((row) => row.table === otherChildren).flatMap((row) => row.values as unknown[])).toEqual([
+      expect.objectContaining({
+        nome: "Clara Silva",
+        cpf: "52719436070",
+        estuda: "particular",
+        escola_nome: "Faculdade de Itatiba",
+        escola_mensalidade: 890,
+        trabalha: true,
+        renda_mensal: 2100,
+        mora_com_familia: true,
+      }),
+      expect.objectContaining({
+        nome: "Pedro Silva",
+        estuda: "nao",
+        escola_nome: null,
+        escola_mensalidade: null,
+        trabalha: null,
+        renda_mensal: null,
+        mora_com_familia: null,
+      }),
+    ]);
+  });
+
   it("links student documents to the inserted student", async () => {
     await submitApplication(validInput());
 

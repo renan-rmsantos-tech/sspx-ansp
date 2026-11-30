@@ -51,7 +51,9 @@ export const applicationDetails: Record<string, ApplicationDetailData> = {
       { id: "st-lucas", application_id: "app-oliveira", nome: "Lucas de Oliveira", cpf: null, serie: "3º ano — Ensino Fundamental", mensalidade: 1090 },
     ],
     other_children: [
-      { id: "oc-maria", application_id: "app-oliveira", nome: "Maria Luísa de Oliveira", cpf: null, nascimento: "2023-04-17" },
+      { id: "oc-maria", application_id: "app-oliveira", nome: "Maria Luísa de Oliveira", cpf: null, nascimento: "2023-04-17", estuda: "nao", escola_nome: null, escola_mensalidade: null, trabalha: null, renda_mensal: null, mora_com_familia: null },
+      { id: "oc-rafael", application_id: "app-oliveira", nome: "Rafael de Oliveira", cpf: "418.302.957-05", nascimento: "2011-06-09", estuda: "publica", escola_nome: "E.E. Prof. Coraly Gonçalves", escola_mensalidade: null, trabalha: false, renda_mensal: null, mora_com_familia: null },
+      { id: "oc-gabriel", application_id: "app-oliveira", nome: "Gabriel de Oliveira", cpf: "527.194.360-70", nascimento: "2004-02-28", estuda: "particular", escola_nome: "Faculdade de Itatiba", escola_mensalidade: 890, trabalha: true, renda_mensal: 2100, mora_com_familia: true },
     ],
     vehicles: [{ id: "vh-1", application_id: "app-oliveira", marca: "Fiat", modelo: "Uno Mille", ano: "2009" }],
     collaboration: {

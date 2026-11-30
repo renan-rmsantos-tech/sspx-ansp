@@ -307,6 +307,12 @@ export async function submitApplication(
             nome: c.nome,
             cpf: c.cpf?.replace(/\D/g, "") || null,
             nascimento: c.nascimento,
+            estuda: c.estuda,
+            escola_nome: c.estuda !== "nao" ? c.escola_nome?.trim() || null : null,
+            escola_mensalidade: c.estuda === "particular" ? (c.escola_mensalidade ?? null) : null,
+            trabalha: c.trabalha ?? null,
+            renda_mensal: c.trabalha ? (c.renda_mensal ?? null) : null,
+            mora_com_familia: c.mora_com_familia ?? null,
           }))
         );
       }

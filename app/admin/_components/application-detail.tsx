@@ -8,6 +8,7 @@ import { DocumentRequests } from "./document-requests";
 import { EmptyState } from "./empty-state";
 import type { DocumentRequestsData } from "../_actions/document-request-actions";
 import { PAGE_TABS_LIST_CLASS, PAGE_TABS_TRIGGER_CLASS } from "./url-tabs";
+import { idadeEm } from "@/lib/data/outros-filhos";
 
 export type DetailTab = "resumo" | "documentos" | "financeiro" | "decisao";
 
@@ -46,6 +47,74 @@ function Subsection({ title, children }: { title: string; children: ReactNode })
   );
 }
 
+function formatDate(value: unknown): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value ?? ""));
+  return match ? `${match[3]}/${match[2]}/${match[1]}` : "—";
+}
+
+function yesNo(value: unknown): string {
+  return value == null ? "—" : value ? "Sim" : "Não";
+}
+
+const ESTUDO_CURTO: Record<string, string> = {
+  nao: "Não estuda",
+  publica: "Escola pública",
+  particular: "Escola particular",
+};
+
+function OtherChildrenTable({ rows }: { rows: Array<Record<string, unknown>> }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm" data-testid="other-children-table">
+        <thead>
+          <tr className="border-b border-border text-left text-xs font-medium uppercase tracking-wide text-muted">
+            <th className="py-2 pr-3 font-medium">Nome</th>
+            <th className="py-2 pr-3 font-medium">Nascimento</th>
+            <th className="py-2 pr-3 font-medium">Estudo</th>
+            <th className="py-2 pr-3 font-medium">Trabalha</th>
+            <th className="py-2 font-medium">Mora junto</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((c) => {
+            const idade = idadeEm(c.nascimento as string);
+            return (
+              <tr key={c.id as string} className="border-b border-border/60 align-top">
+                <td className="py-2 pr-3">
+                  {c.nome as string}
+                  {c.cpf ? <span className="block text-xs text-muted">CPF {c.cpf as string}</span> : null}
+                </td>
+                <td className="py-2 pr-3 text-muted tabular-nums">
+                  {formatDate(c.nascimento)}
+                  {idade !== null && <span className="block text-xs">{idade} {idade === 1 ? "ano" : "anos"}</span>}
+                </td>
+                <td className="py-2 pr-3">
+                  {c.estuda ? ESTUDO_CURTO[c.estuda as string] : <span className="text-muted">Não informado</span>}
+                  {c.escola_nome ? <span className="block text-xs text-muted">{c.escola_nome as string}</span> : null}
+                  {c.escola_mensalidade != null && (
+                    <span className="block text-xs text-muted tabular-nums">
+                      {formatCurrency(c.escola_mensalidade)}/mês
+                    </span>
+                  )}
+                </td>
+                <td className="py-2 pr-3">
+                  {yesNo(c.trabalha)}
+                  {c.renda_mensal != null && (
+                    <span className="block text-xs text-muted tabular-nums">
+                      {formatCurrency(c.renda_mensal)}/mês
+                    </span>
+                  )}
+                </td>
+                <td className="py-2">{yesNo(c.mora_com_familia)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function pickDefaultTab(documents: unknown[], status?: string): DetailTab {
   return status === "pendente" && documents.length > 0 ? "documentos" : "resumo";
 }
@@ -68,6 +137,8 @@ export function ApplicationDetail({
   // Arquivos reenviados para uma pendência aparecem junto da pendência.
   const originalDocuments = documents.filter((doc) => !doc.document_request_id);
   const tuitionTotal = students.reduce((total, s) => total + (Number(s.mensalidade) || 0), 0);
+  const childrenIncome = otherChildren.reduce((total, c) => total + (Number(c.renda_mensal) || 0), 0);
+  const childrenTuition = otherChildren.reduce((total, c) => total + (Number(c.escola_mensalidade) || 0), 0);
   const expensesTotal = EXPENSES.reduce((total, [, key]) => total + (Number(d[key]) || 0), 0);
 
   const [tab, setTab] = useState<DetailTab>(defaultTab ?? pickDefaultTab(documents, status));
@@ -157,14 +228,7 @@ export function ApplicationDetail({
 
         {otherChildren.length > 0 && (
           <Subsection title="Outros filhos">
-            <ul className="space-y-1 text-sm">
-              {otherChildren.map((c) => (
-                <li key={c.id as string}>
-                  {c.nome as string} — {c.nascimento as string}
-                  {c.cpf ? ` (CPF: ${c.cpf})` : ""}
-                </li>
-              ))}
-            </ul>
+            <OtherChildrenTable rows={otherChildren} />
           </Subsection>
         )}
 
@@ -210,6 +274,21 @@ export function ApplicationDetail({
             </div>
           </dl>
         </Subsection>
+
+        {(childrenIncome > 0 || childrenTuition > 0) && (
+          <Subsection title="Outros filhos">
+            <dl className="divide-y divide-border/60 text-sm" data-testid="children-budget-section">
+              <div className="flex justify-between py-1.5">
+                <dt className="text-muted">Renda própria declarada dos filhos</dt>
+                <dd className="tabular-nums">{currency.format(childrenIncome)}</dd>
+              </div>
+              <div className="flex justify-between py-1.5">
+                <dt className="text-muted">Mensalidades em escolas particulares</dt>
+                <dd className="tabular-nums">{currency.format(childrenTuition)}</dd>
+              </div>
+            </dl>
+          </Subsection>
+        )}
 
         {vehicles.length > 0 && (
           <Subsection title="Veículos">

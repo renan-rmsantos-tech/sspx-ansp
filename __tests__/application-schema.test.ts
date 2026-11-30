@@ -32,7 +32,7 @@ function validApplication(): ApplicationSubmission {
     email: "joao@email.com",
     comprovante_endereco: ["drafts/acc-1/uuid1/comprovante/comp.pdf"],
     outros_filhos: [
-      { nome: "Pedro Silva", nascimento: "2015-03-20" },
+      { nome: "Pedro Silva", nascimento: "2015-03-20", estuda: "publica" },
     ],
     alunos: [
       {
@@ -148,6 +148,24 @@ describe("applicationSubmissionSchema", () => {
     const under = validApplication();
     under.desconto_solicitado = -1;
     expect(applicationSubmissionSchema.safeParse(under).success).toBe(false);
+  });
+
+  it("requires every other child to say whether they study", () => {
+    const data = validApplication();
+    data.outros_filhos = [{ nome: "Pedro Silva", nascimento: "2015-03-20" } as never];
+    expect(applicationSubmissionSchema.safeParse(data).success).toBe(false);
+  });
+
+  it("requires the tuition of a private school and the income of a working child", () => {
+    const base = { nome: "Clara Silva", nascimento: "2004-01-01" };
+    const parse = (child: Record<string, unknown>) =>
+      applicationSubmissionSchema.safeParse({ ...validApplication(), outros_filhos: [{ ...base, ...child }] }).success;
+
+    expect(parse({ estuda: "particular" })).toBe(false);
+    expect(parse({ estuda: "particular", escola_mensalidade: 890 })).toBe(true);
+    expect(parse({ estuda: "nao", trabalha: true })).toBe(false);
+    expect(parse({ estuda: "nao", trabalha: true, renda_mensal: 2100, mora_com_familia: false })).toBe(true);
+    expect(parse({ estuda: "faculdade" })).toBe(false);
   });
 
   it("rejects application missing mandatory documents", () => {

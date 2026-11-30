@@ -42,11 +42,36 @@ const studentSchema = z.object({
   certidao_nascimento: requiredFileArray,
 });
 
-const otherChildSchema = z.object({
-  nome: z.string().min(1, "Nome é obrigatório"),
-  cpf: optionalCpfSchema,
-  nascimento: z.string().min(1, "Data de nascimento é obrigatória"),
-});
+const otherChildSchema = z
+  .object({
+    nome: z.string().min(1, "Nome é obrigatório"),
+    cpf: optionalCpfSchema,
+    nascimento: z.string().min(1, "Data de nascimento é obrigatória"),
+    estuda: z.enum(["nao", "publica", "particular"], {
+      error: "Informe se o filho estuda",
+    }),
+    escola_nome: z.string().optional(),
+    escola_mensalidade: optionalNonNegative,
+    trabalha: z.boolean().optional(),
+    renda_mensal: optionalNonNegative,
+    mora_com_familia: z.boolean().optional(),
+  })
+  .superRefine((child, ctx) => {
+    if (child.estuda === "particular" && child.escola_mensalidade === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["escola_mensalidade"],
+        message: "Informe a mensalidade da escola",
+      });
+    }
+    if (child.trabalha && child.renda_mensal === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["renda_mensal"],
+        message: "Informe a renda mensal",
+      });
+    }
+  });
 
 const vehicleSchema = z.object({
   marca: z.string().min(1, "Marca é obrigatória"),

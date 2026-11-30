@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/db", () => ({ db: {} }));
 
-import { draftSnapshot, INITIAL_FORM_DATA, restoreDraft } from "@/app/form/_components/form-types";
+import { draftSnapshot, EMPTY_OTHER_CHILD, INITIAL_FORM_DATA, restoreDraft } from "@/app/form/_components/form-types";
 import { referencedUploadDirs } from "@/lib/applicant/draft-cleanup";
 
 const ACC = "11111111-1111-4111-8111-111111111111";
@@ -12,6 +12,13 @@ const UP2 = "33333333-3333-4333-8333-333333333333";
 describe("restoreDraft", () => {
   it("starts from the empty form with the account e-mail when there is no draft", () => {
     expect(restoreDraft(undefined, "maria@example.com")).toEqual({ ...INITIAL_FORM_DATA, email: "maria@example.com" });
+  });
+
+  it("fills the new questions about other children in drafts saved before them", () => {
+    const restored = restoreDraft({ outros_filhos: [{ nome: "Pedro", cpf: "", nascimento: "2015-03-20" }, "inválido"] });
+    expect(restored.outros_filhos).toEqual([
+      { ...EMPTY_OTHER_CHILD, nome: "Pedro", nascimento: "2015-03-20" },
+    ]);
   });
 
   it("keeps known fields with the right type and drops unknown or mistyped ones", () => {

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { Step1Applicant } from "@/app/form/_components/step-1-applicant";
-import { INITIAL_FORM_DATA } from "@/app/form/_components/form-types";
+import { EMPTY_OTHER_CHILD, INITIAL_FORM_DATA } from "@/app/form/_components/form-types";
 import type { FormData } from "@/app/form/_components/form-types";
 import { ESCOLAS } from "@/lib/data/escolas";
 
@@ -69,34 +69,78 @@ describe("Step1Applicant", () => {
     const { onChange } = renderStep1();
     fireEvent.click(screen.getByTestId("add-child"));
     expect(onChange).toHaveBeenCalledWith({
-      outros_filhos: [{ nome: "", cpf: "", nascimento: "" }],
+      outros_filhos: [EMPTY_OTHER_CHILD],
     });
   });
 
   it("removes a child entry", () => {
     const { onChange } = renderStep1({
       outros_filhos: [
-        { nome: "Ana", cpf: "", nascimento: "2010-01-01" },
-        { nome: "Bruno", cpf: "", nascimento: "2012-05-05" },
+        { ...EMPTY_OTHER_CHILD, nome: "Ana", nascimento: "2010-01-01" },
+        { ...EMPTY_OTHER_CHILD, nome: "Bruno", nascimento: "2012-05-05" },
       ],
     });
     const removeButtons = screen.getAllByTestId("remove-child");
     fireEvent.click(removeButtons[0]);
     expect(onChange).toHaveBeenCalledWith({
-      outros_filhos: [{ nome: "Bruno", cpf: "", nascimento: "2012-05-05" }],
+      outros_filhos: [{ ...EMPTY_OTHER_CHILD, nome: "Bruno", nascimento: "2012-05-05" }],
     });
   });
 
   it("updates child nome field", () => {
     const { onChange } = renderStep1({
-      outros_filhos: [{ nome: "", cpf: "", nascimento: "" }],
+      outros_filhos: [EMPTY_OTHER_CHILD],
     });
     fireEvent.change(screen.getByTestId("filho-nome-0"), {
       target: { value: "Ana" },
     });
     expect(onChange).toHaveBeenCalledWith({
-      outros_filhos: [{ nome: "Ana", cpf: "", nascimento: "" }],
+      outros_filhos: [{ ...EMPTY_OTHER_CHILD, nome: "Ana" }],
     });
+  });
+
+  it("asks where a child studies and records the answer", () => {
+    const { onChange } = renderStep1({ outros_filhos: [EMPTY_OTHER_CHILD] });
+    fireEvent.change(screen.getByTestId("filho-estuda-0"), { target: { value: "publica" } });
+    expect(onChange).toHaveBeenCalledWith({
+      outros_filhos: [{ ...EMPTY_OTHER_CHILD, estuda: "publica" }],
+    });
+  });
+
+  it("asks the school name and tuition only for a private school", () => {
+    renderStep1({ outros_filhos: [{ ...EMPTY_OTHER_CHILD, estuda: "nao" }] });
+    expect(screen.queryByTestId("filho-escola-nome-0")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("filho-escola-mensalidade-0")).not.toBeInTheDocument();
+    cleanup();
+
+    renderStep1({ outros_filhos: [{ ...EMPTY_OTHER_CHILD, estuda: "publica" }] });
+    expect(screen.getByTestId("filho-escola-nome-0")).toBeInTheDocument();
+    expect(screen.queryByTestId("filho-escola-mensalidade-0")).not.toBeInTheDocument();
+    cleanup();
+
+    renderStep1({ outros_filhos: [{ ...EMPTY_OTHER_CHILD, estuda: "particular" }] });
+    expect(screen.getByTestId("filho-escola-mensalidade-0")).toBeInTheDocument();
+  });
+
+  it("asks about work from 14 and about living at home from 18", () => {
+    const now = new Date();
+    const bornYearsAgo = (years: number) => `${now.getFullYear() - years}-01-01`;
+
+    renderStep1({ outros_filhos: [{ ...EMPTY_OTHER_CHILD, nascimento: bornYearsAgo(10) }] });
+    expect(screen.queryByTestId("filho-trabalha-0")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("filho-mora-com-familia-0")).not.toBeInTheDocument();
+    cleanup();
+
+    renderStep1({ outros_filhos: [{ ...EMPTY_OTHER_CHILD, nascimento: bornYearsAgo(15) }] });
+    expect(screen.getByTestId("filho-trabalha-0")).toBeInTheDocument();
+    expect(screen.queryByTestId("filho-mora-com-familia-0")).not.toBeInTheDocument();
+    cleanup();
+
+    renderStep1({
+      outros_filhos: [{ ...EMPTY_OTHER_CHILD, nascimento: bornYearsAgo(20), trabalha: "sim" }],
+    });
+    expect(screen.getByTestId("filho-renda-mensal-0")).toBeInTheDocument();
+    expect(screen.getByTestId("filho-mora-com-familia-0")).toBeInTheDocument();
   });
 
   it("shows error messages for invalid fields", () => {

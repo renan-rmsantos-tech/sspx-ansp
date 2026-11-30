@@ -1,6 +1,6 @@
 import { MSG_OBRIGATORIO } from "./field-ui";
 import type { UploadedFile } from "./file-upload";
-import { INITIAL_FORM_DATA, type FormData } from "./form-types";
+import { EMPTY_OTHER_CHILD, INITIAL_FORM_DATA, type FormData } from "./form-types";
 
 function uploaded(name: string): UploadedFile[] {
   return [{ id: `fixture-${name}`, name, path: `drafts/00000000-0000-4000-8000-000000000000/00000000-0000-4000-8000-000000000001/${name}` }];
@@ -40,7 +40,30 @@ export const filledFormData: FormData = {
   telefone: "(11) 98765-4321",
   email: "familia.almeida@example.com",
   comprovante_endereco: uploaded("conta-de-luz.pdf"),
-  outros_filhos: [{ nome: "Pedro de Almeida", cpf: "123.456.789-09", nascimento: "2021-03-14" }],
+  outros_filhos: [
+    { ...EMPTY_OTHER_CHILD, nome: "Pedro de Almeida", cpf: "123.456.789-09", nascimento: "2021-03-14", estuda: "nao" },
+    {
+      ...EMPTY_OTHER_CHILD,
+      nome: "Mateus de Almeida",
+      cpf: "418.302.957-05",
+      nascimento: "2010-08-02",
+      estuda: "publica",
+      escola_nome: "E.E. Prof. Coraly Gonçalves",
+      trabalha: "nao",
+    },
+    {
+      ...EMPTY_OTHER_CHILD,
+      nome: "Clara de Almeida",
+      cpf: "527.194.360-70",
+      nascimento: "2004-11-21",
+      estuda: "particular",
+      escola_nome: "Faculdade de Itatiba",
+      escola_mensalidade: "890,00",
+      trabalha: "sim",
+      renda_mensal: "2.100,00",
+      mora_com_familia: "sim",
+    },
+  ],
   alunos: [
     {
       nome: "Ana Clara de Almeida",

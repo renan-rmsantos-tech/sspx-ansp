@@ -14,6 +14,12 @@ import type { FormData } from "./form-types";
 import { MSG_OBRIGATORIO } from "./field-ui";
 import { isValidCPF } from "@/lib/validations/cpf";
 import { isEscola } from "@/lib/data/escolas";
+import {
+  IDADE_MORADIA,
+  IDADE_TRABALHO,
+  idadeEm,
+  type SituacaoEstudo,
+} from "@/lib/data/outros-filhos";
 import type { ApplicationSubmission } from "@/lib/validations/application-schema";
 import { useServerAction } from "@/components/server-actions";
 
@@ -82,6 +88,18 @@ function validateStep1(data: FormData): Record<string, string> {
       errors[`filho_${i}_cpf`] = "CPF inválido";
     }
     if (!c.nascimento) errors[`filho_${i}_nascimento`] = M;
+    if (!c.estuda) errors[`filho_${i}_estuda`] = M;
+    if (c.estuda === "particular" && !c.escola_mensalidade.trim()) {
+      errors[`filho_${i}_escola_mensalidade`] = M;
+    }
+    const idade = idadeEm(c.nascimento);
+    if (idade !== null && idade >= IDADE_TRABALHO) {
+      if (!c.trabalha) errors[`filho_${i}_trabalha`] = M;
+      if (c.trabalha === "sim" && !c.renda_mensal.trim()) errors[`filho_${i}_renda_mensal`] = M;
+    }
+    if (idade !== null && idade >= IDADE_MORADIA && !c.mora_com_familia) {
+      errors[`filho_${i}_mora_com_familia`] = M;
+    }
   }
   return errors;
 }
@@ -378,11 +396,27 @@ export function ScholarshipForm({
         .map((f) => f.path),
       outros_filhos: formData.outros_filhos
         .filter((c) => c.nome.trim())
-        .map((c) => ({
-          nome: c.nome,
-          cpf: c.cpf || undefined,
-          nascimento: c.nascimento,
-        })),
+        .map((c) => {
+          // Só envia as respostas que o formulário mostra para a idade atual.
+          const idade = idadeEm(c.nascimento) ?? 0;
+          const perguntaTrabalho = idade >= IDADE_TRABALHO && c.trabalha !== "";
+          return {
+            nome: c.nome,
+            cpf: c.cpf || undefined,
+            nascimento: c.nascimento,
+            estuda: c.estuda as SituacaoEstudo,
+            escola_nome: c.estuda !== "nao" ? c.escola_nome.trim() || undefined : undefined,
+            escola_mensalidade:
+              c.estuda === "particular" ? parseMoney(c.escola_mensalidade) : undefined,
+            trabalha: perguntaTrabalho ? c.trabalha === "sim" : undefined,
+            renda_mensal:
+              perguntaTrabalho && c.trabalha === "sim" ? parseMoney(c.renda_mensal) : undefined,
+            mora_com_familia:
+              idade >= IDADE_MORADIA && c.mora_com_familia !== ""
+                ? c.mora_com_familia === "sim"
+                : undefined,
+          };
+        }),
       alunos: formData.alunos.map((a) => ({
         nome: a.nome,
         cpf: a.cpf || undefined,
