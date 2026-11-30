@@ -3,6 +3,7 @@ import {
   applicationSubmissionSchema,
   type ApplicationSubmission,
 } from "@/lib/validations/application-schema";
+import { ESCOLAS } from "@/lib/data/escolas";
 
 function validApplication(): ApplicationSubmission {
   return {
@@ -72,6 +73,17 @@ describe("applicationSubmissionSchema", () => {
   it("accepts valid complete application data", () => {
     const result = applicationSubmissionSchema.safeParse(validApplication());
     expect(result.success).toBe(true);
+  });
+
+  it("accepts each participating school and rejects any other", () => {
+    for (const escola of ESCOLAS) {
+      expect(applicationSubmissionSchema.safeParse({ ...validApplication(), escola }).success).toBe(true);
+    }
+    for (const escola of ["", "Escola Inventada"]) {
+      const result = applicationSubmissionSchema.safeParse({ ...validApplication(), escola });
+      expect(result.success).toBe(false);
+      if (!result.success) expect(result.error.issues.map((i) => i.path.join("."))).toContain("escola");
+    }
   });
 
   it("rejects missing required fields (pai_nome, pai_cpf)", () => {

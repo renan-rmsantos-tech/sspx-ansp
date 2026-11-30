@@ -3,6 +3,7 @@ import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { Step1Applicant } from "@/app/form/_components/step-1-applicant";
 import { INITIAL_FORM_DATA } from "@/app/form/_components/form-types";
 import type { FormData } from "@/app/form/_components/form-types";
+import { ESCOLAS } from "@/lib/data/escolas";
 
 vi.mock("@/app/form/_actions/form-actions", () => ({
   createUploadUrl: vi.fn().mockResolvedValue({
@@ -40,13 +41,20 @@ describe("Step1Applicant", () => {
     expect(screen.getByText("Outros Filhos")).toBeInTheDocument();
   });
 
-  it("shows escola fixed to Colégio São José and not editable", () => {
-    renderStep1();
+  it("lets the family choose one of the participating schools", () => {
+    const { onChange } = renderStep1();
     const select = screen.getByTestId("escola-select") as HTMLSelectElement;
-    expect(select).toBeInTheDocument();
-    expect(select).toBeDisabled();
-    expect(select.value).toBe("Colégio São José");
-    expect(INITIAL_FORM_DATA.escola).toBe("Colégio São José");
+    expect(select).toBeEnabled();
+    expect(select.value).toBe("");
+    expect(Array.from(select.options).map((o) => o.value)).toEqual(["", ...ESCOLAS]);
+    fireEvent.change(select, { target: { value: "Colégio São Bernardo - Niterói" } });
+    expect(onChange).toHaveBeenCalledWith({ escola: "Colégio São Bernardo - Niterói" });
+  });
+
+  it("shows the school error", () => {
+    renderStep1({}, { escola: "Campo obrigatório" });
+    expect(screen.getByTestId("escola-select")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText("Campo obrigatório")).toBeInTheDocument();
   });
 
   it("updates pai_nome on change", () => {

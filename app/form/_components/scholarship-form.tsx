@@ -13,6 +13,7 @@ import { INITIAL_FORM_DATA, draftSnapshot, parseMoney } from "./form-types";
 import type { FormData } from "./form-types";
 import { MSG_OBRIGATORIO } from "./field-ui";
 import { isValidCPF } from "@/lib/validations/cpf";
+import { isEscola } from "@/lib/data/escolas";
 import type { ApplicationSubmission } from "@/lib/validations/application-schema";
 import { useServerAction } from "@/components/server-actions";
 
@@ -34,6 +35,7 @@ function docError(files: { path: string; uploading?: boolean; error?: string }[]
 
 function validateStep1(data: FormData): Record<string, string> {
   const errors: Record<string, string> = {};
+  if (!isEscola(data.escola)) errors.escola = M;
   if (!data.pai_nome.trim()) errors.pai_nome = M;
   if (!data.pai_rg.trim()) errors.pai_rg = M;
   if (!data.pai_cpf.trim()) {

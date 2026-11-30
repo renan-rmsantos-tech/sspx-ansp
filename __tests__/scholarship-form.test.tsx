@@ -29,7 +29,9 @@ async function uploadAll(skip = 0) {
 }
 
 async function fillStep1({ skipOptionalDocuments = false } = {}) {
-  // Escola não é mais escolhida no formulário (valor padrão: Colégio São José).
+  fireEvent.change(screen.getByTestId("escola-select"), {
+    target: { value: "Colégio São José" },
+  });
   fireEvent.change(screen.getByTestId("pai-nome"), {
     target: { value: "João Silva" },
   });
@@ -171,6 +173,15 @@ describe("ScholarshipForm", () => {
     fireEvent.click(screen.getByTestId("btn-next"));
     expect(screen.getByTestId("step-1")).toBeInTheDocument();
     expect(screen.getAllByText("Campo obrigatório").length).toBeGreaterThan(0);
+  });
+
+  it("requires choosing a school on step 1", async () => {
+    render(<ScholarshipForm />);
+    await fillStep1();
+    fireEvent.change(screen.getByTestId("escola-select"), { target: { value: "" } });
+    fireEvent.click(screen.getByTestId("btn-next"));
+    expect(screen.getByTestId("step-1")).toBeInTheDocument();
+    expect(screen.getByTestId("escola-select")).toHaveAttribute("aria-invalid", "true");
   });
 
   it("advances to step 2 when step 1 is valid", async () => {

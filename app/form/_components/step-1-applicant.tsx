@@ -4,7 +4,8 @@ import { useId } from "react";
 import type { FormData, OtherChild } from "./form-types";
 import { FileUpload } from "./file-upload";
 import type { UploadedFile } from "./file-upload";
-import { RequiredMark, FieldError, fieldBorder } from "./field-ui";
+import { RequiredMark, FieldError, fieldBorder, inputClass } from "./field-ui";
+import { ESCOLAS } from "@/lib/data/escolas";
 
 interface Step1Props {
   data: FormData;
@@ -63,18 +64,22 @@ export function Step1Applicant({ data, onChange, errors }: Step1Props) {
           >
             Escola<RequiredMark />
           </label>
-          {/* Por enquanto há apenas uma escola; o campo fica fixo e não editável.
-              Futuramente outras escolas poderão ser adicionadas aqui. */}
           <select
             id="escola-select"
             value={data.escola}
-            disabled
-            aria-readonly="true"
-            className="w-full cursor-not-allowed rounded-md border border-border bg-bg px-3.5 py-2.5 text-[15px] text-muted outline-none"
+            onChange={(e) => updateField("escola", e.target.value)}
+            aria-invalid={errors.escola ? true : undefined}
+            className={inputClass(!!errors.escola)}
             data-testid="escola-select"
           >
-            <option value="Colégio São José">Colégio São José</option>
+            <option value="">Selecione</option>
+            {ESCOLAS.map((escola) => (
+              <option key={escola} value={escola}>
+                {escola}
+              </option>
+            ))}
           </select>
+          <FieldError error={errors.escola} />
         </div>
 
         <div className="mb-5">

@@ -76,9 +76,8 @@ export interface FormData {
 }
 
 export const INITIAL_FORM_DATA: FormData = {
-  // Por enquanto há apenas uma escola; o campo deixou de ser escolhido no
-  // formulário e usa este valor padrão. Futuramente poderá voltar a ser select.
-  escola: "Colégio São José",
+  // A família escolhe uma das escolas de ESCOLAS (lib/data/escolas.ts).
+  escola: "",
   declaracao_vaga: [],
   carta_recomendacao: [],
   pai_nome: "",

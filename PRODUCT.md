@@ -6,7 +6,7 @@ Brand na landing institucional; product no formulário, login, benfeitores e pai
 
 ## Users
 
-- Famílias católicas que buscam bolsa para estudantes do Colégio São José, muitas vezes pelo celular e sob pressão financeira.
+- Famílias católicas que buscam bolsa para estudantes das escolas participantes (Colégio São José, Colégio São Bernardo em Niterói e Colégio Sagrado Coração do Menino Jesus em Santa Maria), muitas vezes pelo celular e sob pressão financeira.
 - Visitantes institucionais e potenciais benfeitores que precisam entender a missão e ter um próximo passo claro.
 - Equipe administrativa que revisa solicitações e emite decisões.
 

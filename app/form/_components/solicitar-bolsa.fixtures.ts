@@ -22,6 +22,7 @@ const BENFEITORES = [
 /** Uma família fictícia com todas as etapas preenchidas, para as etapas 2 a 6. */
 export const filledFormData: FormData = {
   ...INITIAL_FORM_DATA,
+  escola: "Colégio São José",
   declaracao_vaga: uploaded("declaracao-vaga.pdf"),
   carta_recomendacao: uploaded("carta-recomendacao-padre.pdf"),
   pai_nome: "José Carlos de Almeida",
