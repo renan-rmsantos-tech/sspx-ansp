@@ -1,4 +1,5 @@
 import type { AccountFormState } from "../_actions/applicant-actions";
+import type { ClarificationQuestion } from "./clarification-answers";
 import type { MyApplicationData } from "./my-application";
 import type { RequestedDocument } from "./requested-documents";
 
@@ -50,5 +51,23 @@ export const requestedDocuments: RequestedDocument[] = [
     motivo: "A foto do RG está ilegível. Envie uma foto nítida da frente e do verso.",
     status: "reenviada",
     resubmitted_at: "2026-11-11T12:12:00.000Z",
+  },
+];
+
+export const clarificationQuestions: ClarificationQuestion[] = [
+  {
+    id: "cl-2",
+    pergunta: "Há parcelas de celular de R$ 380 por mês. Quantos aparelhos estão sendo pagos e até quando?",
+    resposta: null,
+    status: "aberta",
+    answered_at: null,
+  },
+  {
+    id: "cl-1",
+    pergunta:
+      "O aluguel declarado é de R$ 2.800, mas os extratos mostram transferências de R$ 1.400 por mês ao proprietário. Explique a diferença ou corrija o valor.",
+    resposta: "O aluguel é dividido com minha mãe, que mora conosco. Corrigi o valor para a nossa parte, R$ 1.400.",
+    status: "respondida",
+    answered_at: "2026-11-24T14:02:00.000Z",
   },
 ];

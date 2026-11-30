@@ -1,7 +1,7 @@
 "use server";
 
 import { randomUUID } from "crypto";
-import { and, asc, eq, gt, lte, gte } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lte, gte } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { getApplicant } from "@/lib/auth/applicant-session";
 import {
@@ -16,10 +16,12 @@ import {
   students,
   vehicles,
 } from "@/lib/db/schema";
+import { applicationValues, insertFamilyRows, studentValues } from "@/lib/applications/application-rows";
 import { getStorage, guessMimeType } from "@/lib/storage";
 import { createTicket } from "@/lib/storage/tickets";
 import {
   applicationSubmissionSchema,
+  applicationUpdateSchema,
   type ApplicationSubmission,
 } from "@/lib/validations/application-schema";
 
@@ -57,23 +59,80 @@ function pathsMatchCategory(paths: string[], prefix: string, category: string, s
   return paths.every((path) => expression.test(path) && !seen.has(path) && (seen.add(path), true));
 }
 
-function validateDocumentCategories(data: ApplicationSubmission, prefix: string): boolean {
-  const seen = new Set<string>();
-  const required: Array<[string[], string]> = [
-    [data.declaracao_vaga, "declaracao_vaga"],
-    [data.carta_recomendacao, "carta_recomendacao"],
-    [data.pai.documentos, "rg_pai"],
-    [data.mae.documentos, "rg_mae"],
-    [data.certidao_casamento, "certidao"],
-    [data.comprovante_endereco, "comprovante_endereco"],
-    [data.extrato_ir, "extrato_ir"],
-    [data.extratos_bancarios, "extrato_bancario"],
-    ...data.alunos.flatMap((student, index): Array<[string[], string]> => [
-      [student.documento_identidade, `rg_aluno_${index}`],
-      [student.certidao_nascimento, `certidao_nascimento_${index}`],
+/**
+ * Cada campo de documento do formulário: a categoria do ticket de upload, a
+ * categoria gravada em `documents` e, nos documentos de aluno, a posição do
+ * aluno em `data.alunos`.
+ */
+interface DocumentSlot {
+  paths: string[];
+  upload: string;
+  categoria: string;
+  student: number | null;
+}
+
+function documentSlots(data: ApplicationSubmission): DocumentSlot[] {
+  const family = (paths: string[], upload: string, categoria = upload): DocumentSlot => ({
+    paths,
+    upload,
+    categoria,
+    student: null,
+  });
+  return [
+    family(data.declaracao_vaga, "declaracao_vaga"),
+    family(data.carta_recomendacao, "carta_recomendacao"),
+    family(data.pai.documentos, "rg_pai"),
+    family(data.mae.documentos, "rg_mae"),
+    family(data.certidao_casamento, "certidao", "certidao_casamento"),
+    family(data.comprovante_endereco, "comprovante_endereco"),
+    family(data.extrato_ir, "extrato_ir"),
+    family(data.extratos_bancarios, "extrato_bancario"),
+    ...data.alunos.flatMap((student, index): DocumentSlot[] => [
+      { paths: student.documento_identidade, upload: `rg_aluno_${index}`, categoria: "rg_aluno", student: index },
+      { paths: student.certidao_nascimento, upload: `certidao_nascimento_${index}`, categoria: "certidao_nascimento", student: index },
     ]),
   ];
-  return required.every(([paths, category]) => pathsMatchCategory(paths, prefix, category, seen));
+}
+
+/** Categorias de `documents` que o formulário mostra e, na edição, pode remover. */
+const FORM_FAMILY_CATEGORIES = new Set([
+  "declaracao_vaga", "carta_recomendacao", "rg_pai", "rg_mae", "certidao_casamento",
+  "comprovante_endereco", "extrato_ir", "extrato_bancario",
+]);
+const FORM_STUDENT_CATEGORIES = new Set(["rg_aluno", "certidao_nascimento"]);
+
+function validateDocumentCategories(data: ApplicationSubmission, prefix: string): boolean {
+  const seen = new Set<string>();
+  return documentSlots(data).every((slot) => pathsMatchCategory(slot.paths, prefix, slot.upload, seen));
+}
+
+interface StoredDocument {
+  storage_path: string;
+  categoria: string;
+  student_id: string | null;
+}
+
+/**
+ * Na edição, cada caminho é um arquivo novo da pasta de rascunho da conta ou
+ * um documento original já gravado nesta solicitação, no mesmo campo (e no
+ * mesmo aluno) de onde veio.
+ */
+function validateEditedDocuments(
+  data: ApplicationSubmission,
+  prefix: string,
+  stored: Map<string, StoredDocument>
+): boolean {
+  const seen = new Set<string>();
+  return documentSlots(data).every((slot) =>
+    slot.paths.every((path) => {
+      const kept = stored.get(path);
+      if (!kept) return pathsMatchCategory([path], prefix, slot.upload, seen);
+      if (seen.has(path)) return false;
+      seen.add(path);
+      const studentId = slot.student === null ? null : (data.alunos[slot.student]?.id ?? null);
+      return kept.categoria === slot.categoria && (slot.student === null || (studentId !== null && kept.student_id === studentId));
+    })
+  );
 }
 
 // Data de hoje em São Paulo como "YYYY-MM-DD". O container roda em UTC; sem o
@@ -213,13 +272,7 @@ export async function submitApplication(
   const result = applicationSubmissionSchema.safeParse(input);
 
   if (!result.success) {
-    const fieldErrors: Record<string, string[]> = {};
-    for (const issue of result.error.issues) {
-      const path = issue.path.join(".");
-      if (!fieldErrors[path]) fieldErrors[path] = [];
-      fieldErrors[path].push(issue.message);
-    }
-    return { success: false, errors: fieldErrors };
+    return { success: false, errors: validationErrors(result.error.issues) };
   }
 
   const data = result.data;
@@ -259,29 +312,7 @@ export async function submitApplication(
         .values({
           school_year_id: activeYear.id,
           applicant_account_id: applicant.id,
-          escola: data.escola,
-          pai_nome: data.pai.nome,
-          pai_rg: data.pai.rg,
-          pai_cpf: data.pai.cpf.replace(/\D/g, ""),
-          pai_profissao: data.pai.profissao || null,
-          mae_nome: data.mae.nome,
-          mae_cpf: data.mae.cpf.replace(/\D/g, ""),
-          mae_profissao: data.mae.profissao || null,
-          endereco: data.endereco,
-          cep: data.cep || null,
-          telefone: data.telefone,
-          email: data.email || null,
-          renda_pai: data.renda.pai ?? null,
-          renda_mae: data.renda.mae ?? null,
-          renda_outros: data.renda.outros ?? null,
-          pessoas_domicilio: data.renda.pessoas,
-          despesa_aluguel: data.despesas.aluguel ?? null,
-          despesa_servicos: data.despesas.servicos ?? null,
-          despesa_tv: data.despesas.tv ?? null,
-          despesa_celular_plano: data.despesas.celular_plano ?? null,
-          despesa_celular_parcelas: data.despesas.celular_parcelas ?? null,
-          despesa_internet: data.despesas.internet ?? null,
-          desconto_solicitado: data.desconto_solicitado,
+          ...applicationValues(data),
         })
         .returning({ id: applications.id });
 
@@ -289,65 +320,10 @@ export async function submitApplication(
 
       const insertedStudents = await tx
         .insert(students)
-        .values(
-          data.alunos.map((s) => ({
-            application_id: id,
-            nome: s.nome,
-            cpf: s.cpf?.replace(/\D/g, "") || null,
-            serie: s.serie,
-            mensalidade: s.mensalidade,
-          }))
-        )
+        .values(data.alunos.map((s) => ({ application_id: id, ...studentValues(s) })))
         .returning({ id: students.id, nome: students.nome });
 
-      if (data.outros_filhos.length > 0) {
-        await tx.insert(otherChildren).values(
-          data.outros_filhos.map((c) => ({
-            application_id: id,
-            nome: c.nome,
-            cpf: c.cpf?.replace(/\D/g, "") || null,
-            nascimento: c.nascimento,
-            estuda: c.estuda,
-            escola_nome: c.estuda !== "nao" ? c.escola_nome?.trim() || null : null,
-            escola_mensalidade: c.estuda === "particular" ? (c.escola_mensalidade ?? null) : null,
-            trabalha: c.trabalha ?? null,
-            renda_mensal: c.trabalha ? (c.renda_mensal ?? null) : null,
-            mora_com_familia: c.mora_com_familia ?? null,
-          }))
-        );
-      }
-
-      if (data.veiculos.length > 0) {
-        await tx.insert(vehicles).values(
-          data.veiculos.map((v) => ({
-            application_id: id,
-            marca: v.marca,
-            modelo: v.modelo,
-            ano: v.ano,
-          }))
-        );
-      }
-
-      await tx.insert(collaboration).values({
-        application_id: id,
-        limpeza: data.colaboracao.limpeza?.ativo ?? false,
-        limpeza_vezes_semana: data.colaboracao.limpeza?.vezes_semana ?? null,
-        mutirao: data.colaboracao.mutirao?.ativo ?? false,
-        mutirao_sabados: data.colaboracao.mutirao?.sabados ?? null,
-        arrecadacao: data.colaboracao.arrecadacao ?? false,
-        buscar_benfeitores: data.colaboracao.benfeitores ?? false,
-        outros: data.colaboracao.outros ?? null,
-      });
-
-      if (data.indicacao_benfeitores.length > 0) {
-        await tx.insert(benefactors).values(
-          data.indicacao_benfeitores.map((b) => ({
-            application_id: id,
-            nome: b.nome,
-            email: b.email,
-          }))
-        );
-      }
+      await insertFamilyRows(tx, id, data);
 
       const documentRows = collectDocumentRows(data, id, insertedStudents);
       await fillDocumentSizes(documentRows);
@@ -379,6 +355,136 @@ export async function submitApplication(
         _form: ["Erro ao salvar a solicitação. Tente novamente."],
       },
     };
+  }
+}
+
+function validationErrors(issues: Array<{ path: PropertyKey[]; message: string }>): Record<string, string[]> {
+  const fieldErrors: Record<string, string[]> = {};
+  for (const issue of issues) {
+    const path = issue.path.map(String).join(".");
+    if (!fieldErrors[path]) fieldErrors[path] = [];
+    fieldErrors[path].push(issue.message);
+  }
+  return fieldErrors;
+}
+
+const NOT_EDITABLE = "Sua solicitação já foi analisada e não pode mais ser alterada.";
+
+/**
+ * Edição da solicitação enviada pela conta logada, enquanto ela está
+ * pendente. Regrava todos os dados do formulário na mesma solicitação: os
+ * alunos mantêm o id (pendências e documentos continuam ligados a eles), e os
+ * documentos originais que a família removeu saem do banco e do storage. Os
+ * arquivos reenviados para pendências não passam pelo formulário e ficam.
+ */
+export async function updateApplication(
+  input: ApplicationSubmission
+): Promise<{ success: boolean; id?: string; errors?: Record<string, string[]> }> {
+  const result = applicationUpdateSchema.safeParse(input);
+  if (!result.success) return { success: false, errors: validationErrors(result.error.issues) };
+  const data = result.data;
+
+  const applicant = await getApplicant();
+  if (!applicant) return { success: false, errors: { _form: [NOT_LOGGED_IN] } };
+
+  try {
+    const application = await db.query.applications.findFirst({
+      columns: { id: true, status: true },
+      with: {
+        students: { columns: { id: true } },
+        documents: {
+          columns: { storage_path: true, categoria: true, student_id: true },
+          where: isNull(documents.document_request_id),
+        },
+      },
+      where: eq(applications.applicant_account_id, applicant.id),
+      orderBy: desc(applications.data_envio),
+    });
+    if (!application) return { success: false, errors: { _form: ["Solicitação não encontrada."] } };
+    if (application.status !== "pendente") return { success: false, errors: { _form: [NOT_EDITABLE] } };
+
+    const existingStudents = new Set(application.students.map((student) => student.id));
+    const keptStudents = data.alunos.flatMap((aluno) => (aluno.id ? [aluno.id] : []));
+    if (keptStudents.some((id) => !existingStudents.has(id)) || new Set(keptStudents).size !== keptStudents.length) {
+      return { success: false, errors: { _form: ["Os alunos da solicitação mudaram. Recarregue a página e tente de novo."] } };
+    }
+
+    // Só os documentos que o formulário mostrou podem ser removidos por ele.
+    const stored = new Map(
+      application.documents
+        .filter(
+          (doc) =>
+            FORM_FAMILY_CATEGORIES.has(doc.categoria) ||
+            (FORM_STUDENT_CATEGORIES.has(doc.categoria) && doc.student_id !== null && existingStudents.has(doc.student_id))
+        )
+        .map((doc) => [doc.storage_path, doc])
+    );
+    if (!validateEditedDocuments(data, draftUploadPrefix(applicant.id), stored)) {
+      return { success: false, errors: { _form: ["Os documentos enviados não correspondem às categorias exigidas."] } };
+    }
+
+    const keptPaths = new Set(documentSlots(data).flatMap((slot) => slot.paths));
+    const removed = [...stored.keys()].filter((path) => !keptPaths.has(path));
+
+    const saved = await db.transaction(async (tx) => {
+      const [updated] = await tx
+        .update(applications)
+        .set({ ...applicationValues(data), atualizada_em: new Date().toISOString() })
+        .where(and(eq(applications.id, application.id), eq(applications.status, "pendente")))
+        .returning({ id: applications.id });
+      if (!updated) return null;
+      const id = updated.id;
+
+      const dropped = [...existingStudents].filter((studentId) => !keptStudents.includes(studentId));
+      if (dropped.length > 0) {
+        await tx.delete(students).where(and(eq(students.application_id, id), inArray(students.id, dropped)));
+      }
+      const studentRows: Array<{ id: string }> = [];
+      for (const aluno of data.alunos) {
+        if (aluno.id) {
+          await tx.update(students).set(studentValues(aluno)).where(and(eq(students.id, aluno.id), eq(students.application_id, id)));
+          studentRows.push({ id: aluno.id });
+        } else {
+          const [created] = await tx
+            .insert(students)
+            .values({ application_id: id, ...studentValues(aluno) })
+            .returning({ id: students.id });
+          studentRows.push(created);
+        }
+      }
+
+      await tx.delete(otherChildren).where(eq(otherChildren.application_id, id));
+      await tx.delete(vehicles).where(eq(vehicles.application_id, id));
+      await tx.delete(collaboration).where(eq(collaboration.application_id, id));
+      await tx.delete(benefactors).where(eq(benefactors.application_id, id));
+      await insertFamilyRows(tx, id, data);
+
+      if (removed.length > 0) {
+        await tx
+          .delete(documents)
+          .where(and(eq(documents.application_id, id), isNull(documents.document_request_id), inArray(documents.storage_path, removed)));
+      }
+      const newRows = collectDocumentRows(data, id, studentRows).filter((row) => !stored.has(row.storage_path));
+      await fillDocumentSizes(newRows);
+      if (newRows.length > 0) await tx.insert(documents).values(newRows);
+
+      return { id, newRows };
+    });
+    if (!saved) return { success: false, errors: { _form: [NOT_EDITABLE] } };
+
+    await moveFilesToApplication(saved.newRows, saved.id);
+    // Documento sensível que a família trocou não fica guardado sem uso.
+    const storage = getStorage();
+    for (const path of removed) {
+      await storage.remove(path).catch((error: unknown) => {
+        console.error("[updateApplication] falha ao apagar arquivo removido:", error instanceof Error ? error.message : error);
+      });
+    }
+
+    return { success: true, id: saved.id };
+  } catch (error) {
+    console.error("[updateApplication] falha ao salvar:", error instanceof Error ? error.message : error);
+    return { success: false, errors: { _form: ["Erro ao salvar as alterações. Tente novamente."] } };
   }
 }
 
@@ -457,48 +563,24 @@ interface DocumentRow {
   document_request_id?: string | null;
 }
 
+// `students[i]` é o aluno `data.alunos[i]`: `RETURNING` preserva a ordem do
+// insert — casar por nome vincularia errado alunos homônimos.
 function collectDocumentRows(
   data: ApplicationSubmission,
   appId: string,
-  students: Array<{ id: string; nome: string }>
+  students: Array<{ id: string }>
 ): DocumentRow[] {
-  const rows: DocumentRow[] = [];
-
-  const addDocs = (
-    paths: string[],
-    categoria: string,
-    studentId: string | null = null
-  ) => {
-    for (const path of paths) {
-      rows.push({
-        application_id: appId,
-        categoria,
-        student_id: studentId,
-        storage_path: path,
-        nome_arquivo: path.split("/").pop() || path,
-        mime_type: guessMimeType(path),
-        tamanho_bytes: 0,
-      });
-    }
-  };
-
-  addDocs(data.declaracao_vaga, "declaracao_vaga");
-  addDocs(data.carta_recomendacao, "carta_recomendacao");
-  addDocs(data.pai.documentos, "rg_pai");
-  addDocs(data.mae.documentos, "rg_mae");
-  addDocs(data.certidao_casamento, "certidao_casamento");
-  addDocs(data.comprovante_endereco, "comprovante_endereco");
-  addDocs(data.extrato_ir, "extrato_ir");
-  addDocs(data.extratos_bancarios, "extrato_bancario");
-
-  // `RETURNING` preserva a ordem do insert, então o aluno i corresponde a
-  // students[i] — casar por nome vincularia errado alunos homônimos.
-  data.alunos.forEach((aluno, i) => {
-    addDocs(aluno.documento_identidade, "rg_aluno", students[i]?.id ?? null);
-    addDocs(aluno.certidao_nascimento, "certidao_nascimento", students[i]?.id ?? null);
-  });
-
-  return rows;
+  return documentSlots(data).flatMap((slot) =>
+    slot.paths.map((path) => ({
+      application_id: appId,
+      categoria: slot.categoria,
+      student_id: slot.student === null ? null : (students[slot.student]?.id ?? null),
+      storage_path: path,
+      nome_arquivo: path.split("/").pop() || path,
+      mime_type: guessMimeType(path),
+      tamanho_bytes: 0,
+    }))
+  );
 }
 
 async function fillDocumentSizes(documentRows: DocumentRow[]) {

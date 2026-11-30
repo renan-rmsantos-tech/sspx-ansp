@@ -199,6 +199,13 @@ export const applications = pgTable(
     decided_by: uuid("decided_by").references(() => adminUsers.id, {
       onDelete: "set null",
     }),
+    /** Última alteração feita pela família depois do envio; nulo se nunca editou. */
+    atualizada_em: timestamp("atualizada_em", { withTimezone: true, mode: "string" }),
+    /** Última correção dos dados feita pela administração; nulo se nunca editou. */
+    editada_pela_equipe_em: timestamp("editada_pela_equipe_em", { withTimezone: true, mode: "string" }),
+    editada_pela_equipe_por: uuid("editada_pela_equipe_por").references((): AnyPgColumn => adminUsers.id, {
+      onDelete: "set null",
+    }),
   },
   (t) => [
     index("applications_status_data_envio_idx").on(t.status, t.data_envio),
@@ -742,6 +749,45 @@ export const documentRequests = pgTable(
   ]
 );
 
+export type ClarificationRequestStatus = "aberta" | "respondida" | "resolvida" | "cancelada";
+
+export const MAX_CLARIFICATION_QUESTION = 1000;
+export const MAX_CLARIFICATION_ANSWER = 2000;
+
+/**
+ * Esclarecimento que a equipe pediu à família sobre a solicitação enviada
+ * (ex.: uma despesa declarada). A família responde pela conta e pode corrigir
+ * os dados enquanto a solicitação está pendente.
+ */
+export const clarificationRequests = pgTable(
+  "clarification_requests",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    application_id: uuid("application_id")
+      .notNull()
+      .references(() => applications.id, { onDelete: "cascade" }),
+    pergunta: text("pergunta").notNull(),
+    resposta: text("resposta"),
+    status: text("status").$type<ClarificationRequestStatus>().notNull().default("aberta"),
+    created_by: uuid("created_by").references(() => adminUsers.id, { onDelete: "set null" }),
+    created_at: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
+    /** Último aviso por e-mail enviado com este pedido aberto; nulo se o envio falhou. */
+    notified_at: timestamp("notified_at", { withTimezone: true, mode: "string" }),
+    answered_at: timestamp("answered_at", { withTimezone: true, mode: "string" }),
+    resolved_at: timestamp("resolved_at", { withTimezone: true, mode: "string" }),
+    resolved_by: uuid("resolved_by").references(() => adminUsers.id, { onDelete: "set null" }),
+  },
+  (t) => [
+    index("clarification_requests_application_idx").on(t.application_id, t.created_at),
+    check(
+      "clarification_requests_status_check",
+      sql`${t.status} in ('aberta', 'respondida', 'resolvida', 'cancelada')`
+    ),
+    check("clarification_requests_pergunta_check", sql`char_length(${t.pergunta}) between 1 and 1000`),
+    check("clarification_requests_resposta_check", sql`${t.resposta} is null or char_length(${t.resposta}) between 1 and 2000`),
+  ]
+);
+
 /** Versões imutáveis dos documentos finais emitidos por Administradores. */
 export const issuedDocuments = pgTable(
   "issued_documents",
@@ -794,6 +840,7 @@ export const applicationsRelations = relations(applications, ({ one, many }) => 
   application_observations: many(applicationObservations),
   issued_documents: many(issuedDocuments),
   document_requests: many(documentRequests),
+  clarification_requests: many(clarificationRequests),
   collaboration: one(collaboration, {
     fields: [applications.id],
     references: [collaboration.application_id],
@@ -886,6 +933,13 @@ export const documentsRelations = relations(documents, ({ one }) => ({
   document_request: one(documentRequests, {
     fields: [documents.document_request_id],
     references: [documentRequests.id],
+  }),
+}));
+
+export const clarificationRequestsRelations = relations(clarificationRequests, ({ one }) => ({
+  application: one(applications, {
+    fields: [clarificationRequests.application_id],
+    references: [applications.id],
   }),
 }));
 

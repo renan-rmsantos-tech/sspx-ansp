@@ -12,6 +12,10 @@ export type Capability =
   /** Documentos enviados pela família e pedidos de reenvio. */
   | "applications:documents"
   | "applications:decide"
+  /** Pedir à família esclarecimentos sobre renda e despesas. */
+  | "applications:clarify"
+  /** Corrigir os dados da solicitação (nunca os documentos). */
+  | "applications:edit"
   | "observations:read"
   | "observations:create"
   | "donors:read-operational"

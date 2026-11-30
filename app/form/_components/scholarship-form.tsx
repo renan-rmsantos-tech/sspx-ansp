@@ -9,7 +9,7 @@ import { Step4Expenses } from "./step-4-expenses";
 import { Step5Vehicles } from "./step-5-vehicles";
 import { Step6Review } from "./step-6-review";
 import { SuccessScreen } from "./success-screen";
-import { INITIAL_FORM_DATA, draftSnapshot, parseMoney } from "./form-types";
+import { INITIAL_FORM_DATA, draftSnapshot, formDataToSubmission } from "./form-types";
 import type { FormData } from "./form-types";
 import { MSG_OBRIGATORIO } from "./field-ui";
 import { isValidCPF } from "@/lib/validations/cpf";
@@ -18,9 +18,7 @@ import {
   IDADE_MORADIA,
   IDADE_TRABALHO,
   idadeEm,
-  type SituacaoEstudo,
 } from "@/lib/data/outros-filhos";
-import type { ApplicationSubmission } from "@/lib/validations/application-schema";
 import { useServerAction } from "@/components/server-actions";
 
 const TOTAL_STEPS = 6;
@@ -198,6 +196,8 @@ interface ScholarshipFormProps {
   autosave?: boolean;
   /** Momento do último rascunho salvo, exibido ao abrir. */
   initialSavedAt?: string | null;
+  /** `edit`: a família altera a solicitação já enviada (sem rascunho). */
+  mode?: "create" | "edit";
 }
 
 type DraftStatus =
@@ -244,7 +244,9 @@ export function ScholarshipForm({
   initialErrors = {},
   autosave = false,
   initialSavedAt = null,
+  mode = "create",
 }: ScholarshipFormProps = {}) {
+  const editing = mode === "edit";
   const submitApplication = useServerAction("submitApplication");
   const saveApplicationDraft = useServerAction("saveApplicationDraft");
   const [currentStep, setCurrentStep] = useState(() =>
@@ -361,114 +363,10 @@ export function ScholarshipForm({
     setSubmitting(true);
     setSubmitError("");
 
-    const payload: ApplicationSubmission = {
+    const payload = formDataToSubmission(formData, {
       compromisso_contribuicao: contributionAccepted,
       ciencia_confidencialidade: confidentialityAccepted,
-      escola: formData.escola,
-      declaracao_vaga: formData.declaracao_vaga
-        .filter((f) => f.path)
-        .map((f) => f.path),
-      carta_recomendacao: formData.carta_recomendacao
-        .filter((f) => f.path)
-        .map((f) => f.path),
-      pai: {
-        nome: formData.pai_nome,
-        rg: formData.pai_rg,
-        cpf: formData.pai_cpf,
-        profissao: formData.pai_profissao || undefined,
-        documentos: formData.doc_pai.filter((f) => f.path).map((f) => f.path),
-      },
-      mae: {
-        nome: formData.mae_nome,
-        cpf: formData.mae_cpf,
-        profissao: formData.mae_profissao || undefined,
-        documentos: formData.doc_mae.filter((f) => f.path).map((f) => f.path),
-      },
-      certidao_casamento: formData.certidao_casamento
-        .filter((f) => f.path)
-        .map((f) => f.path),
-      endereco: formData.endereco,
-      cep: formData.cep || undefined,
-      telefone: formData.telefone,
-      email: formData.email || undefined,
-      comprovante_endereco: formData.comprovante_endereco
-        .filter((f) => f.path)
-        .map((f) => f.path),
-      outros_filhos: formData.outros_filhos
-        .filter((c) => c.nome.trim())
-        .map((c) => {
-          // Só envia as respostas que o formulário mostra para a idade atual.
-          const idade = idadeEm(c.nascimento) ?? 0;
-          const perguntaTrabalho = idade >= IDADE_TRABALHO && c.trabalha !== "";
-          return {
-            nome: c.nome,
-            cpf: c.cpf || undefined,
-            nascimento: c.nascimento,
-            estuda: c.estuda as SituacaoEstudo,
-            escola_nome: c.estuda !== "nao" ? c.escola_nome.trim() || undefined : undefined,
-            escola_mensalidade:
-              c.estuda === "particular" ? parseMoney(c.escola_mensalidade) : undefined,
-            trabalha: perguntaTrabalho ? c.trabalha === "sim" : undefined,
-            renda_mensal:
-              perguntaTrabalho && c.trabalha === "sim" ? parseMoney(c.renda_mensal) : undefined,
-            mora_com_familia:
-              idade >= IDADE_MORADIA && c.mora_com_familia !== ""
-                ? c.mora_com_familia === "sim"
-                : undefined,
-          };
-        }),
-      alunos: formData.alunos.map((a) => ({
-        nome: a.nome,
-        cpf: a.cpf || undefined,
-        serie: a.serie,
-        mensalidade: parseMoney(a.mensalidade),
-        documento_identidade: a.docRg.filter((f) => f.path && !f.error && !f.uploading).map((f) => f.path),
-        certidao_nascimento: a.docCertidao.filter((f) => f.path && !f.error && !f.uploading).map((f) => f.path),
-      })),
-      desconto_solicitado: parseMoney(formData.desconto_solicitado),
-      renda: {
-        pai: parseMoney(formData.renda_pai) || undefined,
-        mae: parseMoney(formData.renda_mae) || undefined,
-        outros: parseMoney(formData.renda_outros) || undefined,
-        pessoas: Number(formData.pessoas_domicilio) || 1,
-      },
-      extrato_ir: formData.extrato_ir
-        .filter((f) => f.path)
-        .map((f) => f.path),
-      despesas: {
-        aluguel: parseMoney(formData.despesa_aluguel) || undefined,
-        servicos: parseMoney(formData.despesa_servicos) || undefined,
-        tv: parseMoney(formData.despesa_tv) || undefined,
-        celular_plano: parseMoney(formData.despesa_celular_plano) || undefined,
-        celular_parcelas:
-          parseMoney(formData.despesa_celular_parcelas) || undefined,
-        internet: parseMoney(formData.despesa_internet) || undefined,
-      },
-      extratos_bancarios: formData.extratos_bancarios
-        .filter((f) => f.path)
-        .map((f) => f.path),
-      veiculos: formData.veiculos.filter((v) => v.marca.trim()),
-      colaboracao: {
-        limpeza: formData.colaboracao.limpeza
-          ? {
-              ativo: true,
-              vezes_semana: Number(formData.colaboracao.limpeza_vezes_semana) || undefined,
-            }
-          : undefined,
-        mutirao: formData.colaboracao.mutirao
-          ? {
-              ativo: true,
-              sabados: Number(formData.colaboracao.mutirao_sabados) || undefined,
-            }
-          : undefined,
-        arrecadacao: formData.colaboracao.arrecadacao || undefined,
-        benfeitores: formData.colaboracao.benfeitores || undefined,
-        outros: formData.colaboracao.outros || undefined,
-      },
-      indicacao_benfeitores: formData.indicacao_benfeitores.filter(
-        (b) => b.nome.trim()
-      ),
-    };
+    });
 
     try {
       const result = await submitApplication(payload);
@@ -499,7 +397,7 @@ export function ScholarshipForm({
   }, [accepted, contributionAccepted, confidentialityAccepted, formData, submitApplication]);
 
   if (submitted) {
-    return <SuccessScreen showTrackingLink={autosave} />;
+    return <SuccessScreen showTrackingLink={autosave || editing} edited={editing} />;
   }
 
   return (
@@ -596,7 +494,7 @@ export function ScholarshipForm({
               className="ml-auto rounded-md bg-accent px-7 py-3 text-sm font-medium tracking-wide text-white transition-colors hover:bg-accent/90 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-55 max-sm:ml-0 max-sm:w-full max-sm:text-center"
               data-testid="btn-submit"
             >
-              {submitting ? "Enviando..." : "Enviar Solicitação"}
+              {submitting ? (editing ? "Salvando..." : "Enviando...") : editing ? "Salvar alterações" : "Enviar Solicitação"}
             </button>
           )}
         </div>

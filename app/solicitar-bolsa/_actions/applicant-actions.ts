@@ -1,6 +1,6 @@
 "use server";
 
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import {
   sendAccountExistsEmail,
@@ -10,11 +10,11 @@ import {
 import { allowAccountEmail } from "@/lib/applicant/email-rate-limit";
 import { linkLegacyApplications } from "@/lib/applicant/link-legacy-applications";
 import { consumeToken, issueToken } from "@/lib/applicant/tokens";
-import { getApplicantSession, startApplicantSession } from "@/lib/auth/applicant-session";
+import { getApplicant, getApplicantSession, startApplicantSession } from "@/lib/auth/applicant-session";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { clearFailures, lockedFor, recordFailure } from "@/lib/auth/throttle";
 import { db } from "@/lib/db";
-import { applicantAccounts } from "@/lib/db/schema";
+import { applicantAccounts, clarificationRequests, MAX_CLARIFICATION_ANSWER } from "@/lib/db/schema";
 
 export interface AccountFormState {
   error: string | null;
@@ -238,4 +238,45 @@ export async function logoutApplicant() {
   const session = await getApplicantSession();
   session.destroy();
   redirect("/solicitar-bolsa/entrar");
+}
+
+/** Resposta da família logada a um pedido de esclarecimento da equipe. */
+export async function answerClarificationRequest(
+  requestId: string,
+  respostaInput: string
+): Promise<{ success: true; answeredAt: string } | { success: false; error: string }> {
+  const applicant = await getApplicant();
+  if (!applicant) return { success: false, error: "Sua sessão expirou. Entre novamente para continuar." };
+
+  const resposta = String(respostaInput ?? "").trim();
+  if (!resposta) return { success: false, error: "Escreva sua resposta antes de enviar." };
+  if (resposta.length > MAX_CLARIFICATION_ANSWER) {
+    return { success: false, error: `Use no máximo ${MAX_CLARIFICATION_ANSWER} caracteres.` };
+  }
+
+  try {
+    const request = await db.query.clarificationRequests.findFirst({
+      columns: { id: true, status: true },
+      with: { application: { columns: { applicant_account_id: true, status: true } } },
+      where: eq(clarificationRequests.id, requestId),
+    });
+    if (!request || request.application.applicant_account_id !== applicant.id) {
+      return { success: false, error: "Pedido de esclarecimento não encontrado." };
+    }
+    if (request.application.status !== "pendente") {
+      return { success: false, error: "Sua solicitação já foi analisada; este pedido foi encerrado." };
+    }
+
+    const answeredAt = new Date().toISOString();
+    const [changed] = await db
+      .update(clarificationRequests)
+      .set({ status: "respondida", resposta, answered_at: answeredAt })
+      .where(and(eq(clarificationRequests.id, request.id), eq(clarificationRequests.status, "aberta")))
+      .returning({ id: clarificationRequests.id });
+    if (!changed) return { success: false, error: "Este pedido já foi respondido ou encerrado." };
+    return { success: true, answeredAt };
+  } catch (error) {
+    console.error("[answerClarificationRequest] falha:", error instanceof Error ? error.message : error);
+    return { success: false, error: "Não foi possível enviar sua resposta. Tente novamente." };
+  }
 }

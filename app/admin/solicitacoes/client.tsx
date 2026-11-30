@@ -162,6 +162,7 @@ export function SolicitacoesClient({
   initialOpenId,
   initialTab,
   initialDecision,
+  initialEditing,
 }: {
   initialApplications: ApplicationSummary[];
   initialStatus?: ApplicationStatus;
@@ -172,6 +173,8 @@ export function SolicitacoesClient({
   /** Aba e formulário de decisão iniciais do registro aberto. */
   initialTab?: DetailTab;
   initialDecision?: DecisionMode;
+  /** O registro aberto começa no formulário de correção dos dados. */
+  initialEditing?: boolean;
 }) {
   const [applications, setApplications] = useState<ApplicationSummary[]>(initialApplications);
   const [filter, setFilter] = useState<StatusFilter>(initialStatus ?? "todas");
@@ -202,6 +205,10 @@ export function SolicitacoesClient({
     },
     []
   );
+
+  const handleUpdated = useCallback((id: string, patch: Partial<ApplicationSummary>) => {
+    setApplications((prev) => prev.map((app) => (app.id === id ? { ...app, ...patch } : app)));
+  }, []);
 
   return (
     <div className="space-y-6">
@@ -242,9 +249,11 @@ export function SolicitacoesClient({
               key={app.id}
               application={app}
               onDecision={handleDecision}
+              onUpdated={handleUpdated}
               defaultOpen={app.id === openId}
               defaultTab={app.id === openId ? initialTab : undefined}
               defaultDecisionMode={app.id === openId ? initialDecision : undefined}
+              defaultEditing={app.id === openId && initialEditing}
             />
           )}
         />

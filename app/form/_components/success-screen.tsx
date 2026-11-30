@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 
-export function SuccessScreen({ showTrackingLink = false }: { showTrackingLink?: boolean } = {}) {
+export function SuccessScreen({
+  showTrackingLink = false,
+  edited = false,
+}: {
+  showTrackingLink?: boolean;
+  /** A família alterou a solicitação já enviada. */
+  edited?: boolean;
+} = {}) {
   return (
     <div className="px-5 py-16 text-center" data-testid="success-screen">
       <div className="mx-auto mb-5 inline-grid h-16 w-16 place-items-center rounded-full bg-success/20 text-success">
@@ -19,14 +26,21 @@ export function SuccessScreen({ showTrackingLink = false }: { showTrackingLink?:
         </svg>
       </div>
       <h2 className="font-display text-2xl font-semibold tracking-tight">
-        Solicitação Enviada
+        {edited ? "Alterações Salvas" : "Solicitação Enviada"}
       </h2>
-      <p className="mx-auto mt-2.5 max-w-[42ch] text-[15px] text-muted">
-        Sua solicitação de bolsa foi recebida com sucesso. A direção da escola
-        analisará o pedido e entrará em contato.
-        {showTrackingLink &&
-          " Se algum documento precisar ser reenviado, avisaremos por e-mail e você poderá enviá-lo pela sua conta."}
-      </p>
+      {edited ? (
+        <p className="mx-auto mt-2.5 max-w-[42ch] text-[15px] text-muted">
+          Sua solicitação foi atualizada. A direção da escola verá os novos dados na análise. Você pode alterá-la de
+          novo enquanto ela estiver em análise.
+        </p>
+      ) : (
+        <p className="mx-auto mt-2.5 max-w-[42ch] text-[15px] text-muted">
+          Sua solicitação de bolsa foi recebida com sucesso. A direção da escola
+          analisará o pedido e entrará em contato.
+          {showTrackingLink &&
+            " Se algum documento precisar ser reenviado, avisaremos por e-mail e você poderá enviá-lo pela sua conta."}
+        </p>
+      )}
       {showTrackingLink ? (
         <Link
           href="/solicitar-bolsa/minha-solicitacao"

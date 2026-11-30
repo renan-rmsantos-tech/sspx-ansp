@@ -4,8 +4,10 @@ import { useState, type ReactNode } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DataGrid, DataItem } from "./data-grid";
 import { DocumentPreview } from "./document-preview";
+import { ClarificationRequests } from "./clarification-requests";
 import { DocumentRequests } from "./document-requests";
 import { EmptyState } from "./empty-state";
+import type { ClarificationRequestsData } from "../_actions/clarification-request-actions";
 import type { DocumentRequestsData } from "../_actions/document-request-actions";
 import { PAGE_TABS_LIST_CLASS, PAGE_TABS_TRIGGER_CLASS } from "./url-tabs";
 import { idadeEm } from "@/lib/data/outros-filhos";
@@ -21,6 +23,8 @@ interface ApplicationDetailProps {
   defaultTab?: DetailTab;
   /** Pendências já carregadas (protótipos); sem elas, o painel busca no servidor. */
   documentRequestsData?: DocumentRequestsData | null;
+  /** Pedidos de esclarecimento já carregados (protótipos); sem eles, o painel busca no servidor. */
+  clarificationRequestsData?: ClarificationRequestsData | null;
 }
 
 const EXPENSES: Array<[string, string]> = [
@@ -126,6 +130,7 @@ export function ApplicationDetail({
   afterResumo,
   defaultTab,
   documentRequestsData = null,
+  clarificationRequestsData = null,
 }: ApplicationDetailProps) {
   const d = detail;
   const students = (d.students as Array<Record<string, unknown>>) ?? [];
@@ -328,6 +333,8 @@ export function ApplicationDetail({
             </ul>
           </Subsection>
         )}
+
+        <ClarificationRequests applicationId={String(d.id)} status={status} initialData={clarificationRequestsData} />
       </TabsContent>
 
       <TabsContent value="decisao" data-testid="detail-panel-decisao">

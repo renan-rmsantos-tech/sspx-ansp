@@ -1,3 +1,4 @@
+import type { ClarificationRequestsData } from "../_actions/clarification-request-actions";
 import type { DocumentRequestsData } from "../_actions/document-request-actions";
 import type { ServerActions } from "@/components/server-actions";
 import type { ApplicationSummary } from "../_components/application-card";
@@ -46,6 +47,9 @@ export const applicationDetails: Record<string, ApplicationDetailData> = {
     data_envio: "2026-10-28T13:42:00-03:00",
     data_decisao: null,
     decided_by: null,
+    atualizada_em: "2026-11-24T14:05:00.000Z",
+    editada_pela_equipe_em: null,
+    editada_pela_equipe_por: null,
     students: [
       { id: "st-ana", application_id: "app-oliveira", nome: "Ana Clara de Oliveira", cpf: "551.209.348-77", serie: "6º ano — Ensino Fundamental", mensalidade: 1180 },
       { id: "st-lucas", application_id: "app-oliveira", nome: "Lucas de Oliveira", cpf: null, serie: "3º ano — Ensino Fundamental", mensalidade: 1090 },
@@ -113,6 +117,9 @@ export const applicationDetails: Record<string, ApplicationDetailData> = {
     data_envio: "2026-09-22T09:15:00-03:00",
     data_decisao: "2026-10-09T16:20:00-03:00",
     decided_by: ADMIN_ID,
+    atualizada_em: null,
+    editada_pela_equipe_em: null,
+    editada_pela_equipe_por: null,
     students: [
       { id: "st-joao", application_id: "app-almeida", nome: "João Pedro Almeida", cpf: "612.884.903-41", serie: "8º ano — Ensino Fundamental", mensalidade: 1240 },
       { id: "st-beatriz", application_id: "app-almeida", nome: "Beatriz Almeida", cpf: null, serie: "1º ano — Ensino Fundamental", mensalidade: 1090 },
@@ -166,13 +173,18 @@ function summary(detail: ApplicationDetailData): ApplicationSummary {
     desconto_concedido: detail.desconto_concedido,
     motivo: detail.motivo,
     data_decisao: detail.data_decisao,
+    atualizada_em: detail.atualizada_em,
     students: detail.students.map(({ id, nome, serie, mensalidade }) => ({ id, nome, serie, mensalidade })),
   };
 }
 
 /** Lista da Administração: situações variadas, da mais recente para a mais antiga. */
 export const applications: ApplicationSummary[] = [
-  { ...summary(applicationDetails["app-oliveira"]), document_requests: [{ status: "reenviada" }, { status: "aberta" }] },
+  {
+    ...summary(applicationDetails["app-oliveira"]),
+    document_requests: [{ status: "reenviada" }, { status: "aberta" }],
+    clarification_requests: [{ status: "respondida" }, { status: "aberta" }],
+  },
   {
     id: "app-ribeiro",
     status: "pendente",
@@ -371,6 +383,38 @@ export const documentRequestsByApplication: Record<string, DocumentRequestsData>
         resubmitted_at: null,
         resolved_at: null,
         documents: [],
+      },
+    ],
+  },
+};
+
+/** Pedidos de esclarecimento: Oliveira respondeu um e alterou a solicitação; o outro aguarda a família. */
+export const clarificationRequestsByApplication: Record<string, ClarificationRequestsData> = {
+  "app-oliveira": {
+    accountEmail: "familia.oliveira@example.com",
+    updatedByFamilyAt: "2026-11-24T11:05:00-03:00",
+    requests: [
+      {
+        id: "cl-1",
+        pergunta:
+          "O aluguel declarado é de R$ 2.800, mas os extratos mostram transferências de R$ 1.400 por mês ao proprietário. Explique a diferença ou corrija o valor.",
+        resposta:
+          "O aluguel é dividido com minha mãe, que mora conosco. Corrigi o valor para a nossa parte, R$ 1.400.",
+        status: "respondida",
+        created_at: "2026-11-20T09:40:00-03:00",
+        notified_at: "2026-11-20T09:40:03-03:00",
+        answered_at: "2026-11-24T11:02:00-03:00",
+        resolved_at: null,
+      },
+      {
+        id: "cl-2",
+        pergunta: "Há parcelas de celular de R$ 380 por mês. Quantos aparelhos estão sendo pagos e até quando?",
+        resposta: null,
+        status: "aberta",
+        created_at: "2026-11-25T16:15:00-03:00",
+        notified_at: "2026-11-25T16:15:02-03:00",
+        answered_at: null,
+        resolved_at: null,
       },
     ],
   },

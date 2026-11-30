@@ -1,0 +1,3 @@
+ALTER TABLE "applications" ADD COLUMN "editada_pela_equipe_em" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "applications" ADD COLUMN "editada_pela_equipe_por" uuid;--> statement-breakpoint
+ALTER TABLE "applications" ADD CONSTRAINT "applications_editada_pela_equipe_por_admin_users_id_fk" FOREIGN KEY ("editada_pela_equipe_por") REFERENCES "public"."admin_users"("id") ON DELETE set null ON UPDATE no action;

@@ -69,3 +69,20 @@ Para reenviar, entre na sua conta com seu e-mail e senha e abra "Minha solicita�
     action: { label: "Reenviar documento", url: `${applicantLinkOrigin()}/solicitar-bolsa/minha-solicitacao` },
   });
 }
+
+/** Pede à família que esclareça pontos da solicitação (ex.: uma despesa declarada). */
+export function sendClarificationRequestEmail(to: string, perguntas: string[]) {
+  const list = perguntas.map((pergunta) => `• ${pergunta}`).join("\n");
+  return sendApplicantEmail({
+    to,
+    subject: "Pedido de esclarecimento sobre sua solicitação de bolsa",
+    body: `Prezado(a) responsável,
+
+Ao analisar sua solicitação de bolsa, a equipe da ${SIGNATURE} precisa de ${perguntas.length === 1 ? "um esclarecimento" : "alguns esclarecimentos"}:
+
+${list}
+
+Para responder, entre na sua conta com seu e-mail e senha e abra "Minha solicitação". Lá você pode escrever sua resposta e, se algum dado estiver errado, corrigir a solicitação enquanto ela estiver em análise.`,
+    action: { label: "Responder", url: `${applicantLinkOrigin()}/solicitar-bolsa/minha-solicitacao` },
+  });
+}

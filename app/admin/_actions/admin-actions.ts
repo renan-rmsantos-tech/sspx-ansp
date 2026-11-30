@@ -20,6 +20,7 @@ import {
   adminUsers,
   contractTemplates,
   decisionTemplates,
+  clarificationRequests,
   documentRequests,
   documents,
   donorPaymentLedger,
@@ -104,6 +105,10 @@ export async function getApplications(
         document_requests: {
           columns: { status: true },
           where: inArray(documentRequests.status, ["aberta", "reenviada"]),
+        },
+        clarification_requests: {
+          columns: { status: true },
+          where: inArray(clarificationRequests.status, ["aberta", "respondida"]),
         },
       },
       where: filter ? eq(applications.status, filter) : undefined,

@@ -32,13 +32,18 @@ function formatDate(iso: string): string {
 }
 
 /** Acompanhamento da solicitação enviada pela conta logada. */
+export const EDIT_APPLICATION_HREF = "/solicitar-bolsa/minha-solicitacao/editar";
+
 export function MyApplication({
   application,
   pendingDocuments = 0,
+  pendingClarifications = 0,
 }: {
   application: MyApplicationData | null;
   /** Pendências de documento ainda abertas. */
   pendingDocuments?: number;
+  /** Pedidos de esclarecimento ainda sem resposta. */
+  pendingClarifications?: number;
 }) {
   if (!application) {
     return (
@@ -58,7 +63,16 @@ export function MyApplication({
   }
 
   const status =
-    application.status === "pendente" && pendingDocuments > 0
+    application.status === "pendente" && pendingClarifications > 0
+      ? {
+          label: "Esclarecimento pendente",
+          text:
+            pendingClarifications === 1
+              ? "A equipe pediu um esclarecimento sobre sua solicitação. Veja a pergunta e responda logo abaixo."
+              : `A equipe pediu ${pendingClarifications} esclarecimentos sobre sua solicitação. Veja as perguntas e responda logo abaixo.`,
+          tone: "border-danger/40 bg-danger/5 text-danger",
+        }
+      : application.status === "pendente" && pendingDocuments > 0
       ? {
           label: "Documento pendente",
           text:
@@ -106,6 +120,21 @@ export function MyApplication({
           </dd>
         </div>
       </dl>
+
+      {application.status === "pendente" && (
+        <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-5">
+          <Link
+            href={EDIT_APPLICATION_HREF}
+            className="inline-block rounded-md border border-accent px-5 py-2.5 text-sm font-medium text-accent hover:bg-bg"
+            data-testid="edit-application"
+          >
+            Editar solicitação
+          </Link>
+          <p className="min-w-0 flex-1 text-sm text-muted">
+            Você pode corrigir qualquer dado, inclusive despesas e documentos, enquanto a solicitação estiver em análise.
+          </p>
+        </div>
+      )}
     </section>
   );
 }

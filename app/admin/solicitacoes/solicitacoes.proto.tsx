@@ -8,6 +8,7 @@ import {
   applicationDetails,
   applications,
   applicationsWithoutRejected,
+  clarificationRequestsByApplication,
   currentIssuedDocuments,
   documentRequestsByApplication,
   issuedDocumentHistory,
@@ -27,6 +28,8 @@ export const meta = definePrototype({
     { id: "aprovar", label: "Formulário de aprovação aberto (Administração)" },
     { id: "rejeitar", label: "Formulário de rejeição aberto (Administração)" },
     { id: "pendencias-documentos", label: "Pendências de documento: uma reenviada, outra aguardando" },
+    { id: "editar-dados", label: "Correção dos dados pela Administração (sem documentos)" },
+    { id: "esclarecimentos", label: "Esclarecimentos: um respondido pela família, outro aguardando (Administração)" },
     { id: "documentos-finais", label: "Aprovada, com documentos finais emitidos" },
     { id: "observacoes", label: "Observações internas da Secretaria" },
     { id: "erro-detalhe", label: "Detalhe indisponível (Administração)" },
@@ -56,6 +59,10 @@ const OVERRIDES: Partial<ServerActions> = {
     success: true,
     data: documentRequestsByApplication[id] ?? { accountEmail: null, requests: [] },
   }),
+  getClarificationRequests: async (id) => ({
+    success: true,
+    data: clarificationRequestsByApplication[id] ?? { accountEmail: null, updatedByFamilyAt: null, requests: [] },
+  }),
 };
 
 const ACTIONS = fixtureActions(OVERRIDES);
@@ -66,9 +73,11 @@ const ACTIONS_DETAIL_ERROR = fixtureActions({
 });
 
 /** Registro aberto, aba e formulário de decisão de cada estado na visão da Administração. */
-const ADMIN_OPEN: Record<string, { id?: string; tab?: DetailTab; decision?: DecisionMode }> = {
+const ADMIN_OPEN: Record<string, { id?: string; tab?: DetailTab; decision?: DecisionMode; editing?: boolean }> = {
+  "editar-dados": { editing: true },
   "renda-e-despesas": { tab: "financeiro" },
   "pendencias-documentos": { tab: "documentos" },
+  esclarecimentos: { tab: "financeiro" },
   aprovar: { tab: "decisao", decision: "approve" },
   rejeitar: { tab: "decisao", decision: "reject" },
   "documentos-finais": { id: "app-almeida", tab: "decisao" },
@@ -79,6 +88,8 @@ const ADMIN_OPEN: Record<string, { id?: string; tab?: DetailTab; decision?: Deci
 const SECRETARIAT_OPEN: Record<string, { id: string; tab: SecretariatTab }> = {
   "renda-e-despesas": { id: "app-oliveira", tab: "resumo" },
   "pendencias-documentos": { id: "app-oliveira", tab: "documentos" },
+  esclarecimentos: { id: "app-oliveira", tab: "resumo" },
+  "editar-dados": { id: "app-oliveira", tab: "resumo" },
   aprovar: { id: "app-oliveira", tab: "resumo" },
   rejeitar: { id: "app-oliveira", tab: "resumo" },
   "erro-detalhe": { id: "app-oliveira", tab: "resumo" },
@@ -131,6 +142,7 @@ export default function Prototype({ state, role }: PrototypeProps) {
         initialOpenId={open?.id}
         initialTab={open?.tab}
         initialDecision={open?.decision}
+        initialEditing={open?.editing}
       />
     </ServerActionsProvider>
   );

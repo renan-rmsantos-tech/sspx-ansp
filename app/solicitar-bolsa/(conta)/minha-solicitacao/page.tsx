@@ -5,8 +5,9 @@ import { getApplicant } from "@/lib/auth/applicant-session";
 import { findApplicantApplication } from "@/lib/applicant/scholarship-state";
 import { createApplicantUploadUrl, submitRequestedDocument } from "@/app/form/_actions/form-actions";
 import { documentLabel } from "@/lib/applicant/document-labels";
-import { logoutApplicant } from "../../_actions/applicant-actions";
+import { answerClarificationRequest, logoutApplicant } from "../../_actions/applicant-actions";
 import { ApplicantBar } from "../../_components/account-forms";
+import { ClarificationAnswers, type ClarificationQuestion } from "../../_components/clarification-answers";
 import { MyApplication } from "../../_components/my-application";
 import { RequestedDocuments, type RequestedDocument } from "../../_components/requested-documents";
 
@@ -27,8 +28,21 @@ export default async function MinhaSolicitacaoPage() {
   }));
   // O que ainda falta enviar vem primeiro.
   requests.sort((a, b) => Number(b.status === "aberta") - Number(a.status === "aberta"));
+  // Depois da decisão, um pedido que ficou sem resposta não pede mais nada.
+  const questions: ClarificationQuestion[] = (application?.clarification_requests ?? [])
+    .filter((request) => application?.status === "pendente" || request.status !== "aberta")
+    .map((request) => ({
+    id: request.id,
+    pergunta: request.pergunta,
+    resposta: request.resposta,
+    status: request.status === "cancelada" ? "resolvida" : request.status,
+    answered_at: request.answered_at,
+  }));
+  questions.sort((a, b) => Number(b.status === "aberta") - Number(a.status === "aberta"));
   return (
-    <ServerActionsProvider actions={{ logoutApplicant, createUploadUrl: createApplicantUploadUrl, submitRequestedDocument }}>
+    <ServerActionsProvider
+      actions={{ logoutApplicant, createUploadUrl: createApplicantUploadUrl, submitRequestedDocument, answerClarificationRequest }}
+    >
       <ApplicantBar email={applicant.email} />
       <MyApplication
         application={
@@ -42,7 +56,9 @@ export default async function MinhaSolicitacaoPage() {
             : null
         }
         pendingDocuments={requests.filter((request) => request.status === "aberta").length}
+        pendingClarifications={questions.filter((question) => question.status === "aberta").length}
       />
+      <ClarificationAnswers initialQuestions={questions} editable={application?.status === "pendente"} />
       <RequestedDocuments initialRequests={requests} />
     </ServerActionsProvider>
   );

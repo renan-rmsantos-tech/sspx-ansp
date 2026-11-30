@@ -81,6 +81,8 @@ describe("staff authorization", () => {
     await expect(requireCapability("applications:decide")).rejects.toThrow(
       "permissão"
     );
+    await expect(requireCapability("applications:edit")).rejects.toThrow("permissão");
+    await expect(requireCapability("applications:clarify")).rejects.toThrow("permissão");
     await expect(requireAdmin()).rejects.toThrow("permissão");
   });
 

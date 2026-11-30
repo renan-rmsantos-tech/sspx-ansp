@@ -155,6 +155,20 @@
       "when": 1796064697132,
       "tag": "0021_other_children_budget",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796065471490,
+      "tag": "0022_clarification_requests",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796069977066,
+      "tag": "0023_staff_application_edit",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,8 @@ import { ServerActionsProvider } from "@/components/server-actions";
 import { requireStaff } from "@/lib/auth/authorization";
 import * as adminActions from "./_actions/admin-actions";
 import { getAdminHomeSummary } from "./_actions/admin-home-actions";
+import * as applicationEditActions from "./_actions/application-edit-actions";
+import * as clarificationRequestActions from "./_actions/clarification-request-actions";
 import * as documentRequestActions from "./_actions/document-request-actions";
 import * as donorEmailActions from "./_actions/donor-email-actions";
 import * as donorFinancialReportActions from "./_actions/donor-financial-report-actions";
@@ -19,6 +21,8 @@ import { AdminShell } from "./_components/admin-shell";
 // para renderizarem com fixtures na galeria de protótipos.
 const actions = {
   ...adminActions,
+  ...applicationEditActions,
+  ...clarificationRequestActions,
   ...documentRequestActions,
   ...donorEmailActions,
   ...donorFinancialReportActions,

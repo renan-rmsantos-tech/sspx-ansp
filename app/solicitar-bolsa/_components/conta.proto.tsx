@@ -9,10 +9,12 @@ import {
   ForgotPasswordForm,
   ResetPasswordForm,
 } from "./account-forms";
+import { ClarificationAnswers } from "./clarification-answers";
 import { MyApplication } from "./my-application";
 import { RequestedDocuments } from "./requested-documents";
 import {
   applicantEmail,
+  clarificationQuestions,
   invalidLinkState,
   invalidLoginState,
   requestedDocuments,
@@ -41,6 +43,7 @@ export const meta = definePrototype({
     { id: "nova-senha", label: "Escolher nova senha" },
     { id: "minha-solicitacao", label: "Minha solicitação: em análise" },
     { id: "minha-solicitacao-pendencias", label: "Minha solicitação: documento pendente" },
+    { id: "minha-solicitacao-esclarecimento", label: "Minha solicitação: esclarecimento pedido pela equipe" },
     { id: "minha-solicitacao-aprovada", label: "Minha solicitação: aprovada" },
     { id: "minha-solicitacao-vazia", label: "Minha solicitação: nenhuma enviada" },
   ],
@@ -81,6 +84,14 @@ function Screen({ state }: { state: string }) {
           <ApplicantBar email={applicantEmail} />
           <MyApplication application={submittedApplication} pendingDocuments={1} />
           <RequestedDocuments initialRequests={requestedDocuments} />
+        </>
+      );
+    case "minha-solicitacao-esclarecimento":
+      return (
+        <>
+          <ApplicantBar email={applicantEmail} />
+          <MyApplication application={submittedApplication} pendingClarifications={1} />
+          <ClarificationAnswers initialQuestions={clarificationQuestions} editable />
         </>
       );
     case "minha-solicitacao-aprovada":

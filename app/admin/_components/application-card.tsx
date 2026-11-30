@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import { FileDown, FileSignature, Printer } from "lucide-react";
+import { FileDown, FileSignature, Pencil, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ApplicationDataForm } from "./application-data-form";
 import { ApplicationDetail, type DetailTab } from "./application-detail";
 import { DecisionActions, type DecisionMode } from "./decision-actions";
 import { PdfPreviewModal } from "./pdf-preview-modal";
@@ -30,6 +31,12 @@ export interface ApplicationSummary {
   students: Array<{ id: string; nome: string; serie: string; mensalidade: number }>;
   /** Pendências de documento ainda abertas ou reenviadas. */
   document_requests?: Array<{ status: "aberta" | "reenviada" | "resolvida" | "cancelada" }>;
+  /** Pedidos de esclarecimento ainda abertos ou respondidos. */
+  clarification_requests?: Array<{ status: "aberta" | "respondida" | "resolvida" | "cancelada" }>;
+  /** Última alteração feita pela família depois do envio. */
+  atualizada_em?: string | null;
+  /** Última correção dos dados feita pela administração. */
+  editada_pela_equipe_em?: string | null;
 }
 
 type DocumentRequestStatusList = ApplicationSummary["document_requests"];
@@ -55,6 +62,27 @@ export function DocumentRequestsBadge({ requests }: { requests: DocumentRequestS
   return null;
 }
 
+/** Selo da lista: esclarecimento respondido para conferir ou aguardando a família. */
+export function ClarificationRequestsBadge({ requests }: { requests: ApplicationSummary["clarification_requests"] }) {
+  const answered = requests?.filter((r) => r.status === "respondida").length ?? 0;
+  const waiting = requests?.filter((r) => r.status === "aberta").length ?? 0;
+  if (answered > 0) {
+    return (
+      <StatusPill tone="accent" data-testid="clarifications-badge">
+        {answered === 1 ? "Esclarecimento respondido" : `${answered} esclarecimentos respondidos`}
+      </StatusPill>
+    );
+  }
+  if (waiting > 0) {
+    return (
+      <StatusPill tone="warn" data-testid="clarifications-badge">
+        {waiting === 1 ? "Esclarecimento pendente" : `${waiting} esclarecimentos pendentes`}
+      </StatusPill>
+    );
+  }
+  return null;
+}
+
 export type DecisionHandler = (
   id: string,
   status: ApplicationStatus,
@@ -70,6 +98,10 @@ interface ApplicationCardProps {
   defaultTab?: DetailTab;
   /** Formulário de decisão já aberto (somente solicitações pendentes). */
   defaultDecisionMode?: DecisionMode;
+  /** Dados da lista mudaram depois de uma correção pela administração. */
+  onUpdated?: (id: string, patch: Partial<ApplicationSummary>) => void;
+  /** Abre já no formulário de correção dos dados (protótipos). */
+  defaultEditing?: boolean;
 }
 
 type Preview = { pdfBase64: string; filename: string; title: string };
@@ -89,6 +121,8 @@ export function ApplicationCard({
   defaultOpen = false,
   defaultTab,
   defaultDecisionMode,
+  onUpdated,
+  defaultEditing = false,
 }: ApplicationCardProps) {
   const getApplicationDetail = useServerAction("getApplicationDetail");
   const exportDecision = useServerAction("exportDecision");
@@ -100,6 +134,31 @@ export function ApplicationCard({
   const [pending, setPending] = useState<"data" | "decision" | "contract" | null>(null);
   const [errors, setErrors] = useState<{ data?: string; decision?: string; contract?: string }>({});
   const [preview, setPreview] = useState<Preview | null>(null);
+  const [editing, setEditing] = useState(defaultEditing && application.status === "pendente");
+  const [savedNotice, setSavedNotice] = useState(false);
+
+  // Depois de salvar, relê o detalhe e atualiza o título e o resumo da lista.
+  const handleSaved = useCallback(async () => {
+    setEditing(false);
+    setSavedNotice(true);
+    const result = await getApplicationDetail(application.id).catch(() => null);
+    const fresh = result?.data as Record<string, unknown> | null | undefined;
+    if (!fresh) return;
+    setDetail(fresh);
+    onUpdated?.(application.id, {
+      escola: fresh.escola as string,
+      pai_nome: fresh.pai_nome as string,
+      mae_nome: fresh.mae_nome as string,
+      desconto_solicitado: Number(fresh.desconto_solicitado),
+      editada_pela_equipe_em: (fresh.editada_pela_equipe_em as string | null) ?? null,
+      students: ((fresh.students as Array<Record<string, unknown>>) ?? []).map((student) => ({
+        id: String(student.id),
+        nome: String(student.nome),
+        serie: String(student.serie),
+        mensalidade: Number(student.mensalidade),
+      })),
+    });
+  }, [application.id, getApplicationDetail, onUpdated]);
 
   // O detalhe é buscado na primeira abertura (inclusive quando a linha já vem
   // aberta por padrão); o estado "carregando" é derivado, sem setState síncrono.
@@ -184,7 +243,16 @@ export function ApplicationCard({
             {application.students.length} {application.students.length === 1 ? "aluno" : "alunos"}
           </span>
           <span>Enviada em {formatDate(application.data_envio)}</span>
+          {application.atualizada_em && (
+            <span data-testid="updated-by-family-meta">Alterada pela família em {formatDate(application.atualizada_em)}</span>
+          )}
+          {application.editada_pela_equipe_em && (
+            <span data-testid="edited-by-staff-meta">
+              Corrigida pela administração em {formatDate(application.editada_pela_equipe_em)}
+            </span>
+          )}
           <DocumentRequestsBadge requests={application.document_requests} />
+          <ClarificationRequestsBadge requests={application.clarification_requests} />
         </>
       }
       status={
@@ -204,14 +272,28 @@ export function ApplicationCard({
 
       {loading ? (
         <p className="py-4 text-center text-sm text-muted">Carregando…</p>
-      ) : detail ? (
-        <ApplicationDetail
+      ) : detail && editing ? (
+        <ApplicationDataForm
+          applicationId={application.id}
           detail={detail}
-          status={application.status}
-          defaultTab={defaultTab}
-          decisionPanel={decisionPanel}
-          afterResumo={<ApplicationObservations applicationId={application.id} />}
+          onSaved={() => void handleSaved()}
+          onCancel={() => setEditing(false)}
         />
+      ) : detail ? (
+        <>
+          {savedNotice && (
+            <Notice tone="success" className="mb-4" data-testid="application-data-saved">
+              Dados da solicitação atualizados.
+            </Notice>
+          )}
+          <ApplicationDetail
+            detail={detail}
+            status={application.status}
+            defaultTab={defaultTab}
+            decisionPanel={decisionPanel}
+            afterResumo={<ApplicationObservations applicationId={application.id} />}
+          />
+        </>
       ) : (
         <Notice tone="danger">Erro ao carregar detalhes.</Notice>
       )}
@@ -236,39 +318,54 @@ export function ApplicationCard({
         </div>
       )}
 
-      <ActionBar note="Os PDFs são gerados com o cabeçalho e os modelos configurados.">
-        <Button
-          variant="outline"
-          size="lg"
-          disabled={pending === "data"}
-          onClick={() => void runExport("data", exportApplication, "Dados da Solicitação")}
-          data-testid="export-data-button"
-        >
-          <Printer aria-hidden="true" /> {pending === "data" ? "Gerando…" : "Imprimir dados da solicitação"}
-        </Button>
-        {decided && (
+      {!editing && (
+        <ActionBar note="Os PDFs são gerados com o cabeçalho e os modelos configurados.">
+          {!decided && detail && (
+            <Button
+              variant="outline"
+              size="lg"
+              onClick={() => {
+                setSavedNotice(false);
+                setEditing(true);
+              }}
+              data-testid="edit-data-button"
+            >
+              <Pencil aria-hidden="true" /> Editar dados
+            </Button>
+          )}
           <Button
             variant="outline"
             size="lg"
-            disabled={pending === "decision"}
-            onClick={() => void runExport("decision", exportDecision, "Decisão")}
-            data-testid="export-button"
+            disabled={pending === "data"}
+            onClick={() => void runExport("data", exportApplication, "Dados da Solicitação")}
+            data-testid="export-data-button"
           >
-            <FileDown aria-hidden="true" /> {pending === "decision" ? "Gerando…" : "Carta de decisão"}
+            <Printer aria-hidden="true" /> {pending === "data" ? "Gerando…" : "Imprimir dados da solicitação"}
           </Button>
-        )}
-        {approved && (
-          <Button
-            variant="outline"
-            size="lg"
-            disabled={pending === "contract"}
-            onClick={() => void runExport("contract", exportContract, "Contrato")}
-            data-testid="contract-button"
-          >
-            <FileSignature aria-hidden="true" /> {pending === "contract" ? "Gerando…" : "Contrato"}
-          </Button>
-        )}
-      </ActionBar>
+          {decided && (
+            <Button
+              variant="outline"
+              size="lg"
+              disabled={pending === "decision"}
+              onClick={() => void runExport("decision", exportDecision, "Decisão")}
+              data-testid="export-button"
+            >
+              <FileDown aria-hidden="true" /> {pending === "decision" ? "Gerando…" : "Carta de decisão"}
+            </Button>
+          )}
+          {approved && (
+            <Button
+              variant="outline"
+              size="lg"
+              disabled={pending === "contract"}
+              onClick={() => void runExport("contract", exportContract, "Contrato")}
+              data-testid="contract-button"
+            >
+              <FileSignature aria-hidden="true" /> {pending === "contract" ? "Gerando…" : "Contrato"}
+            </Button>
+          )}
+        </ActionBar>
+      )}
     </RecordRow>
   );
 }

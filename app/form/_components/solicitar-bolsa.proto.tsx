@@ -3,6 +3,8 @@ import { FormUnavailableMessage } from "./form-unavailable-message";
 import { ScholarshipForm } from "./scholarship-form";
 import { ScholarshipPageLayout } from "./scholarship-page-layout";
 import { ApplicantBar } from "@/app/solicitar-bolsa/_components/account-forms";
+import { ApplicantPageLayout } from "@/app/solicitar-bolsa/_components/applicant-page-layout";
+import { EditApplicationIntro } from "@/app/solicitar-bolsa/_components/edit-application-intro";
 import { SuccessScreen } from "./success-screen";
 import { emptyStep1Errors, filledFormData, upcomingSchoolYear } from "./solicitar-bolsa.fixtures";
 
@@ -21,6 +23,9 @@ export const meta = definePrototype({
     { id: "etapa-5-veiculos", label: "Etapa 5: veículos e benfeitores" },
     { id: "etapa-6-revisao", label: "Etapa 6: revisão e envio" },
     { id: "envio-concluido", label: "Solicitação enviada" },
+    { id: "edicao-despesas", label: "Edição da solicitação enviada: despesas" },
+    { id: "edicao-revisao", label: "Edição da solicitação enviada: salvar alterações" },
+    { id: "edicao-salva", label: "Edição da solicitação enviada: alterações salvas" },
     { id: "inscricoes-agendadas", label: "Inscrições fechadas, com abertura cadastrada" },
     { id: "inscricoes-fechadas", label: "Inscrições fechadas, sem próximo período" },
   ],
@@ -34,8 +39,20 @@ const STEPS: Record<string, number> = {
   "etapa-6-revisao": 6,
 };
 
+const EDIT_STEPS: Record<string, number> = { "edicao-despesas": 4, "edicao-revisao": 6 };
+
 function Screen({ state }: { state: string }) {
   if (state === "envio-concluido") return <SuccessScreen showTrackingLink />;
+  if (state === "edicao-salva") return <SuccessScreen showTrackingLink edited />;
+  if (EDIT_STEPS[state]) {
+    return (
+      <>
+        <ApplicantBar email={filledFormData.email} />
+        <EditApplicationIntro />
+        <ScholarshipForm mode="edit" initialStep={EDIT_STEPS[state]} initialData={filledFormData} />
+      </>
+    );
+  }
   if (state === "rascunho-salvo") {
     return (
       <>
@@ -53,9 +70,11 @@ function Screen({ state }: { state: string }) {
 }
 
 export default function Prototype({ state }: PrototypeProps) {
+  // A edição acontece dentro da conta, com a moldura enxuta das telas de conta.
+  const Layout = state.startsWith("edicao-") ? ApplicantPageLayout : ScholarshipPageLayout;
   return (
-    <ScholarshipPageLayout>
+    <Layout>
       <Screen key={state} state={state} />
-    </ScholarshipPageLayout>
+    </Layout>
   );
 }
