@@ -109,6 +109,12 @@ export function Step6Review({
           <p>
             <strong>Despesas totais:</strong> {formatMoney(totalDespesas)}
           </p>
+          {data.observacoes_financeiras.trim() && (
+            <p className="whitespace-pre-line" data-testid="review-obs-financeiras">
+              <strong>Observações financeiras:</strong>{" "}
+              {data.observacoes_financeiras.trim()}
+            </p>
+          )}
           <p>
             <strong>Mensalidade total:</strong>{" "}
             {formatMoney(totalMensalidade)}

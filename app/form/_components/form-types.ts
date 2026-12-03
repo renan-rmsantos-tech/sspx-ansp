@@ -94,6 +94,7 @@ export interface FormData {
   despesa_celular_plano: string;
   despesa_celular_parcelas: string;
   despesa_internet: string;
+  observacoes_financeiras: string;
   extratos_bancarios: UploadedFile[];
   veiculos: Vehicle[];
   colaboracao: Collaboration;
@@ -143,6 +144,7 @@ export const INITIAL_FORM_DATA: FormData = {
   despesa_celular_plano: "",
   despesa_celular_parcelas: "",
   despesa_internet: "",
+  observacoes_financeiras: "",
   extratos_bancarios: [],
   veiculos: [],
   colaboracao: {
@@ -297,6 +299,7 @@ export interface EditableApplication {
   despesa_celular_plano: number | null;
   despesa_celular_parcelas: number | null;
   despesa_internet: number | null;
+  observacoes_financeiras: string | null;
   desconto_solicitado: number;
   students: Array<{ id: string; nome: string; cpf: string | null; serie: string; mensalidade: number }>;
   other_children: Array<{
@@ -393,6 +396,7 @@ export function applicationToFormData(app: EditableApplication): FormData {
     despesa_celular_plano: moneyText(app.despesa_celular_plano),
     despesa_celular_parcelas: moneyText(app.despesa_celular_parcelas),
     despesa_internet: moneyText(app.despesa_internet),
+    observacoes_financeiras: app.observacoes_financeiras ?? "",
     extratos_bancarios: files("extrato_bancario"),
     veiculos: app.vehicles.map((v) => ({ marca: v.marca, modelo: v.modelo, ano: v.ano })),
     colaboracao: {
@@ -504,6 +508,7 @@ export function formDataToSubmission(
         parseMoney(formData.despesa_celular_parcelas) || undefined,
       internet: parseMoney(formData.despesa_internet) || undefined,
     },
+    observacoes_financeiras: formData.observacoes_financeiras.trim() || undefined,
     extratos_bancarios: formData.extratos_bancarios
       .filter((f) => f.path)
       .map((f) => f.path),

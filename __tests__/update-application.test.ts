@@ -22,6 +22,7 @@ vi.mock("@/lib/storage", async () => {
 import { updateApplication } from "@/app/form/_actions/form-actions";
 import {
   applicationToFormData,
+  formDataToSubmission,
   type EditableApplication,
 } from "@/app/form/_components/form-types";
 import {
@@ -114,6 +115,25 @@ beforeEach(() => {
 });
 
 describe("updateApplication", () => {
+  it("stores the family's financial notes trimmed, and null when left blank", async () => {
+    await updateApplication({ ...editedInput(), observacoes_financeiras: "  Renda do pai varia todo mês.  " });
+    expect(updated.find((row) => row.table === applications)?.values).toMatchObject({
+      observacoes_financeiras: "Renda do pai varia todo mês.",
+    });
+
+    resetFakeDb();
+    queryFor("applications").findFirst.mockResolvedValue(storedApplication());
+    setReturning(applications, [{ id: "app-1" }]);
+    await updateApplication({ ...editedInput(), observacoes_financeiras: "   " });
+    expect(updated.find((row) => row.table === applications)?.values).toMatchObject({ observacoes_financeiras: null });
+  });
+
+  it("rejects financial notes longer than 1000 characters", async () => {
+    const result = await updateApplication({ ...editedInput(), observacoes_financeiras: "a".repeat(1001) });
+    expect(result.success).toBe(false);
+    expect(updated.some((row) => row.table === applications)).toBe(false);
+  });
+
   it("rewrites the pending application in place, expenses included, and records the family edit", async () => {
     const result = await updateApplication(editedInput());
 
@@ -264,6 +284,7 @@ describe("applicationToFormData", () => {
     despesa_celular_plano: null,
     despesa_celular_parcelas: null,
     despesa_internet: 99.9,
+    observacoes_financeiras: null,
     desconto_solicitado: 12.5,
     students: [{ id: STUDENT, nome: "Ana", cpf: null, serie: "5º Ano", mensalidade: 1200 }],
     other_children: [
@@ -303,5 +324,17 @@ describe("applicationToFormData", () => {
     });
     expect(data.indicacao_benfeitores).toHaveLength(10);
     expect(data.indicacao_benfeitores[0]).toEqual({ nome: "Carlos", email: "carlos@email.com" });
+    expect(data.observacoes_financeiras).toBe("");
+  });
+
+  it("round-trips the financial notes between the stored application and the payload", () => {
+    const data = applicationToFormData({ ...application, observacoes_financeiras: "Renda variável." });
+    expect(data.observacoes_financeiras).toBe("Renda variável.");
+
+    const terms = { compromisso_contribuicao: true, ciencia_confidencialidade: true } as const;
+    expect(formDataToSubmission({ ...data, observacoes_financeiras: "  Renda variável.  " }, terms).observacoes_financeiras).toBe(
+      "Renda variável."
+    );
+    expect(formDataToSubmission({ ...data, observacoes_financeiras: "   " }, terms).observacoes_financeiras).toBeUndefined();
   });
 });

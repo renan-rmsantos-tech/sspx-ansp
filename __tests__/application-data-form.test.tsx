@@ -63,6 +63,20 @@ describe("Editar dados (Administração)", () => {
     expect(screen.queryByTestId("application-data-form")).toBeNull();
   });
 
+  it("corrects the family's financial notes", async () => {
+    const { updateApplicationData } = renderCard();
+
+    fireEvent.click(await screen.findByTestId("edit-data-button"));
+    const notes = screen.getByTestId("edit-observacoes_financeiras") as HTMLTextAreaElement;
+    expect(notes.value).toBe(applicationDetails["app-oliveira"].observacoes_financeiras);
+    fireEvent.change(notes, { target: { value: "Renda revisada com a família." } });
+    fireEvent.click(screen.getByTestId("application-data-save"));
+
+    await waitFor(() => expect(updateApplicationData).toHaveBeenCalledTimes(1));
+    const [, payload] = updateApplicationData.mock.calls[0] as unknown as [string, Record<string, any>];
+    expect(payload.observacoes_financeiras).toBe("Renda revisada com a família.");
+  });
+
   it("does not offer document fields", async () => {
     renderCard();
     fireEvent.click(await screen.findByTestId("edit-data-button"));

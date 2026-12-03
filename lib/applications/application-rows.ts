@@ -36,6 +36,7 @@ export interface ApplicationData {
     celular_parcelas?: number;
     internet?: number;
   };
+  observacoes_financeiras?: string;
   veiculos: Array<{ marca: string; modelo: string; ano: string }>;
   colaboracao: {
     limpeza?: { ativo: boolean; vezes_semana?: number };
@@ -81,6 +82,7 @@ export function applicationValues(data: ApplicationData) {
     despesa_celular_plano: data.despesas.celular_plano ?? null,
     despesa_celular_parcelas: data.despesas.celular_parcelas ?? null,
     despesa_internet: data.despesas.internet ?? null,
+    observacoes_financeiras: data.observacoes_financeiras || null,
     desconto_solicitado: data.desconto_solicitado,
   };
 }

@@ -5,6 +5,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { useServerAction } from "@/components/server-actions";
 import {
@@ -18,6 +19,7 @@ import {
 } from "@/app/form/_components/form-types";
 import { ESCOLAS } from "@/lib/data/escolas";
 import { IDADE_MORADIA, IDADE_TRABALHO, SITUACOES_ESTUDO, idadeEm } from "@/lib/data/outros-filhos";
+import { FINANCIAL_NOTES_MAX } from "@/lib/validations/application-schema";
 import { Field } from "./field";
 import { Notice } from "./notice";
 
@@ -392,6 +394,19 @@ export function ApplicationDataForm({
             />
           ))}
         </Grid>
+        <Field label="Observações financeiras">
+          {(a11y) => (
+            <Textarea
+              {...a11y}
+              rows={3}
+              maxLength={FINANCIAL_NOTES_MAX}
+              value={form.observacoes_financeiras}
+              onChange={(event) => set("observacoes_financeiras", event.target.value)}
+              className="bg-surface"
+              data-testid="edit-observacoes_financeiras"
+            />
+          )}
+        </Field>
       </Section>
 
       <Section

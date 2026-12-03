@@ -41,6 +41,8 @@ export const applicationDetails: Record<string, ApplicationDetailData> = {
     despesa_celular_plano: 89.9,
     despesa_celular_parcelas: 0,
     despesa_internet: 99.9,
+    observacoes_financeiras:
+      "O pai trabalha como autônomo e a renda varia bastante de um mês para outro. Em outubro tivemos gastos extras com o tratamento de saúde da avó, que mora conosco.",
     desconto_solicitado: 60,
     desconto_concedido: null,
     motivo: null,
@@ -111,6 +113,7 @@ export const applicationDetails: Record<string, ApplicationDetailData> = {
     despesa_celular_plano: 120,
     despesa_celular_parcelas: 0,
     despesa_internet: 109.9,
+    observacoes_financeiras: null,
     desconto_solicitado: 50,
     desconto_concedido: 50,
     motivo: "Renda compatível com a documentação apresentada.",

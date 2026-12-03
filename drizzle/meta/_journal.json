@@ -169,6 +169,13 @@
       "when": 1796069977066,
       "tag": "0023_staff_application_edit",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796302659055,
+      "tag": "0024_financial_notes_to_applications",
+      "breakpoints": true
     }
   ]
 }

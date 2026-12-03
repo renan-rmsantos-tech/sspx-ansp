@@ -86,6 +86,8 @@ export const filledFormData: FormData = {
   despesa_celular_plano: "90,00",
   despesa_celular_parcelas: "",
   despesa_internet: "100,00",
+  observacoes_financeiras:
+    "O pai trabalha como autônomo e a renda varia de um mês para outro. Em outubro tivemos gastos extras com remédios da avó, que mora conosco.",
   extratos_bancarios: uploaded("extrato-bancario-outubro.pdf"),
   veiculos: [{ marca: "Fiat", modelo: "Uno", ano: "2012" }],
   colaboracao: {

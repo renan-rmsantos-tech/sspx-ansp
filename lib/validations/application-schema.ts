@@ -16,6 +16,8 @@ const nonNegativeNumber = z.number().min(0, "Valor não pode ser negativo");
 
 const optionalNonNegative = nonNegativeNumber.optional();
 
+export const FINANCIAL_NOTES_MAX = 1000;
+
 // Só aceita caminhos gerados por `createApplicantUploadUrl`
 // (drafts/{conta}/{uuid}/...); `submitApplication` ainda confere que a pasta é
 // da conta logada. Uma submissão não pode referenciar outros namespaces.
@@ -173,6 +175,12 @@ function buildApplicationSchema(path: typeof uploadedPath) {
       celular_parcelas: optionalNonNegative,
       internet: optionalNonNegative,
     }),
+
+    observacoes_financeiras: z
+      .string()
+      .trim()
+      .max(FINANCIAL_NOTES_MAX, `Use no máximo ${FINANCIAL_NOTES_MAX} caracteres.`)
+      .optional(),
 
     extratos_bancarios: requiredFileArray,
 

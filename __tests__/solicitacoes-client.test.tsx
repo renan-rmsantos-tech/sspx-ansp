@@ -104,6 +104,7 @@ function makeDetail(overrides: Record<string, unknown> = {}) {
     despesa_celular_plano: 80,
     despesa_celular_parcelas: 0,
     despesa_internet: 120,
+    observacoes_financeiras: "Renda do pai varia todo mês.",
     desconto_solicitado: 50,
     students: [{ id: "s1", nome: "Pedro Silva", cpf: null, serie: "5º ano", mensalidade: 1200 }],
     other_children: [{ id: "c1", nome: "Lucas Silva", nascimento: "2020-01-01", cpf: null }],
@@ -348,6 +349,7 @@ describe("SolicitacoesClient", () => {
       await click(screen.getByTestId("detail-tab-financeiro"));
       expect(screen.getByText("Renda do pai")).toBeInTheDocument();
       expect(screen.getByTestId("expenses-section")).toHaveTextContent("Aluguel");
+      expect(screen.getByTestId("financial-notes-section")).toHaveTextContent("Renda do pai varia todo mês.");
       expect(screen.getByTestId("vehicles-section")).toHaveTextContent("Fiat Uno (2015)");
       expect(screen.getByTestId("volunteer-section")).toHaveTextContent("Limpeza: 2x por semana");
       expect(screen.getByTestId("benefactors-section")).toHaveTextContent("Ana Costa (ana@email.com)");

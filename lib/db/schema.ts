@@ -13,7 +13,6 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
-  varchar,
 } from "drizzle-orm/pg-core";
 import type { ContractClause } from "@/lib/templates/contract-tokens";
 
@@ -178,6 +177,8 @@ export const applications = pgTable(
       scale: 2,
       mode: "number",
     }),
+    /** Esclarecimento livre da família sobre renda e despesas. */
+    observacoes_financeiras: text("observacoes_financeiras"),
     desconto_solicitado: numeric("desconto_solicitado", {
       precision: 5,
       scale: 2,
@@ -440,7 +441,6 @@ export const donorPledges = pgTable(
     recibo_path: text("recibo_path"),
     recibo_nome: text("recibo_nome"),
     observacoes: text("observacoes"),
-    observacoes_financeiras: varchar("observacoes_financeiras", { length: 255 }),
     welcome_email_sent_at: timestamp("welcome_email_sent_at", {
       withTimezone: true,
       mode: "string",

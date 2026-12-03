@@ -5,6 +5,7 @@ import { parseMoney, formatMoney } from "./form-types";
 import { FileUpload } from "./file-upload";
 import type { UploadedFile } from "./file-upload";
 import { RequiredMark } from "./field-ui";
+import { FINANCIAL_NOTES_MAX } from "@/lib/validations/application-schema";
 import { useMemo } from "react";
 
 interface Step4Props {
@@ -93,6 +94,36 @@ export function Step4Expenses({ data, onChange, errors }: Step4Props) {
             required
             error={errors.extratos_bancarios}
           />
+        </div>
+
+        <div className="my-6 h-px bg-border" />
+
+        <div>
+          <label
+            htmlFor="obs-financeiras"
+            className="mb-1.5 block text-[13px] font-medium tracking-wide text-fg"
+          >
+            Observações financeiras{" "}
+            <span className="font-normal text-muted">(opcional)</span>
+          </label>
+          <p id="obs-financeiras-help" className="mb-2 text-xs text-muted">
+            Use para explicar algo sobre a renda ou as despesas da família, como
+            renda que varia de um mês para outro, desemprego recente ou gastos
+            com saúde.
+          </p>
+          <textarea
+            id="obs-financeiras"
+            rows={4}
+            maxLength={FINANCIAL_NOTES_MAX}
+            value={data.observacoes_financeiras}
+            onChange={(e) => onChange({ observacoes_financeiras: e.target.value })}
+            aria-describedby="obs-financeiras-help obs-financeiras-count"
+            className="w-full rounded-md border border-border bg-bg px-3.5 py-2.5 text-[15px] text-fg outline-none transition-colors focus:border-accent focus:ring-2 focus:ring-accent/20"
+            data-testid="obs-financeiras"
+          />
+          <p id="obs-financeiras-count" className="mt-1 text-right text-xs text-muted">
+            {data.observacoes_financeiras.length}/{FINANCIAL_NOTES_MAX}
+          </p>
         </div>
       </div>
     </div>

@@ -270,6 +270,39 @@ describe("ScholarshipForm", () => {
     );
   });
 
+  it("step 4 financial notes show in the review and are sent trimmed", async () => {
+    mockSubmitApplication.mockResolvedValue({ success: true, id: "test-id" });
+    render(<ScholarshipForm />);
+    await navigateToStep(4);
+
+    const notes = screen.getByLabelText(/Observações financeiras/);
+    expect(notes).toHaveAttribute("maxLength", "1000");
+    fireEvent.change(notes, { target: { value: "  Renda do pai varia todo mês.  " } });
+    expect(screen.getByText("32/1000")).toBeInTheDocument();
+
+    await fillStep4();
+    fireEvent.click(screen.getByTestId("btn-next"));
+    fillStep5();
+    fireEvent.click(screen.getByTestId("btn-next"));
+
+    expect(screen.getByTestId("review-obs-financeiras")).toHaveTextContent("Renda do pai varia todo mês.");
+    fireEvent.click(screen.getByTestId("aceite-checkbox"));
+    fireEvent.click(screen.getByTestId("contribution-checkbox"));
+    fireEvent.click(screen.getByTestId("confidentiality-checkbox"));
+    fireEvent.click(screen.getByTestId("btn-submit"));
+
+    await waitFor(() => expect(mockSubmitApplication).toHaveBeenCalledTimes(1));
+    expect(mockSubmitApplication.mock.calls[0][0]).toMatchObject({
+      observacoes_financeiras: "Renda do pai varia todo mês.",
+    });
+  });
+
+  it("step 6 leaves the financial notes out of the review when blank", async () => {
+    render(<ScholarshipForm />);
+    await navigateToStep(6);
+    expect(screen.queryByTestId("review-obs-financeiras")).not.toBeInTheDocument();
+  });
+
   it("step 5 dynamic add/remove for vehicles", async () => {
     render(<ScholarshipForm />);
     await navigateToStep(5);

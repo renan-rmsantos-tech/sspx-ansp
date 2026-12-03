@@ -280,6 +280,14 @@ export function ApplicationDetail({
           </dl>
         </Subsection>
 
+        {typeof d.observacoes_financeiras === "string" && d.observacoes_financeiras.trim() && (
+          <Subsection title="Observações financeiras da família">
+            <p className="whitespace-pre-line text-sm" data-testid="financial-notes-section">
+              {d.observacoes_financeiras}
+            </p>
+          </Subsection>
+        )}
+
         {(childrenIncome > 0 || childrenTuition > 0) && (
           <Subsection title="Outros filhos">
             <dl className="divide-y divide-border/60 text-sm" data-testid="children-budget-section">

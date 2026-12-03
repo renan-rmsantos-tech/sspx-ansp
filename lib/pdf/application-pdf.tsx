@@ -43,6 +43,7 @@ export interface ApplicationPdfData {
   despesa_celular_plano?: number | null;
   despesa_celular_parcelas?: number | null;
   despesa_internet?: number | null;
+  observacoes_financeiras?: string | null;
   desconto_solicitado?: number | null;
   students: Array<{
     nome: string;
@@ -294,6 +295,12 @@ function ApplicationDocument({ data }: { data: ApplicationPdfData }) {
           <Field label="Celular (parcelas)" value={fmtCurrency(data.despesa_celular_parcelas)} />
           <Field label="Internet" value={fmtCurrency(data.despesa_internet)} />
         </View>
+        {data.observacoes_financeiras && (
+          <>
+            <Text style={styles.sectionTitle}>Observações Financeiras</Text>
+            <Text>{data.observacoes_financeiras}</Text>
+          </>
+        )}
 
         {data.vehicles.length > 0 && (
           <>
