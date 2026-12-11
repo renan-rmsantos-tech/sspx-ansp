@@ -15,17 +15,36 @@ function addCalendarDays(date: string, days: number): string {
   return result.toISOString().slice(0, 10);
 }
 
+type Occurrence = NonNullable<ReturnType<typeof occurrenceForMonth>>;
+
+/**
+ * The month's occurrence dated by its ledger row when one exists. A day change
+ * that takes effect later leaves earlier rows on the old day, and their
+ * reminders must follow the row, not the pledge's current day.
+ */
+export function ledgerDatedOccurrence(
+  pledge: RecurrencePledge,
+  competence: string,
+  ledgerDueDate: string | null | undefined
+): Occurrence | null {
+  const occurrence = occurrenceForMonth(pledge, competence);
+  if (!occurrence) return null;
+  return ledgerDueDate ? { ...occurrence, dueDate: ledgerDueDate } : occurrence;
+}
+
 /** Only the two dates scheduled for today can enter the daily job. */
 export function selectScheduledDonorReminders(
   pledge: ReminderPledge,
   now: Date,
-  receiptUploaded: (competence: string) => boolean = () => false
+  receiptUploaded: (competence: string) => boolean = () => false,
+  ledgerDueDate: (competence: string) => string | null | undefined = () => undefined
 ): DonorReminderSchedule[] {
   if (pledge.frequencia !== "mensal" || pledge.lembrete_canal !== "email") return [];
   const today = saoPauloDate(now);
   return (["10d", "5d"] as const).flatMap((kind) => {
     const dueDate = addCalendarDays(today, kind === "10d" ? 10 : 5);
-    const occurrence = occurrenceForMonth(pledge, dueDate.slice(0, 7));
+    const competence = dueDate.slice(0, 7);
+    const occurrence = ledgerDatedOccurrence(pledge, competence, ledgerDueDate(competence));
     if (!occurrence || occurrence.dueDate !== dueDate || receiptUploaded(occurrence.competence)) return [];
     const schedule = scheduledReminder(occurrence, kind);
     return schedule?.scheduledDate === today ? [schedule] : [];
@@ -34,7 +53,7 @@ export function selectScheduledDonorReminders(
 
 /** A failed 10d can be retried before 5d; a failed 5d before due. */
 export function canRetryDonorReminder(
-  occurrence: NonNullable<ReturnType<typeof occurrenceForMonth>>,
+  occurrence: Occurrence,
   kind: ReminderKind,
   now: Date
 ): boolean {

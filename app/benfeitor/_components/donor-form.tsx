@@ -21,23 +21,10 @@ import {
   lookupCep,
 } from "@/lib/cep/viacep";
 import { useServerAction } from "@/components/server-actions";
+import { DONOR_VALUE_PRESETS as VALOR_PRESETS } from "@/lib/data/donor-value-presets";
 
 type Frequencia = "unica" | "mensal";
 type Duracao = "um_ano" | "indeterminado";
-
-const VALOR_PRESETS = {
-  mensal: [
-    { valor: 80, rotulo: "R$ 80" },
-    { valor: 200, rotulo: "R$ 200" },
-    { valor: 1200, rotulo: "R$ 1.200 (1 bolsa)" },
-  ],
-  unica: [
-    { valor: 500, rotulo: "R$ 500" },
-    { valor: 800, rotulo: "R$ 800" },
-    { valor: 1200, rotulo: "R$ 1.200 (1 bolsa mensal)" },
-    { valor: 14400, rotulo: "R$ 14.400 (12 bolsas / 1 ano)" },
-  ],
-} as const;
 
 type ValorPreset =
   | (typeof VALOR_PRESETS)[Frequencia][number]["valor"]

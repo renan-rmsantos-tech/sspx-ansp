@@ -386,7 +386,8 @@ const arrowIcon = (
 );
 
 /** A landing institucional (`/`). `app/page.tsx` mantém o `metadata` e renderiza esta view. */
-export function LandingPage() {
+/** `donorSelfService` mostra no menu o acesso do benfeitor a "Minhas doações". */
+export function LandingPage({ donorSelfService = false }: { donorSelfService?: boolean } = {}) {
   return (
     <div className="ansp-landing">
       <style dangerouslySetInnerHTML={{ __html: styles }} />
@@ -408,7 +409,7 @@ export function LandingPage() {
           <nav className="nav-links" aria-label="Navegação principal">
             <a href="#missao">Quem somos</a>
             <a href="#como-funciona">Como funciona</a>
-            <a href="/seja-um-benfeitor">Seja um benfeitor</a>
+            {donorSelfService && <a href="/benfeitor/minha-doacao">Minhas doações</a>}
             <a href="/solicitar-bolsa">Solicitar bolsa</a>
             <a href="#contato">Contato</a>
           </nav>

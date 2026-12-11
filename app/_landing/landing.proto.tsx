@@ -10,5 +10,5 @@ export const meta = definePrototype({
 });
 
 export default function Prototype() {
-  return <LandingPage />;
+  return <LandingPage donorSelfService />;
 }

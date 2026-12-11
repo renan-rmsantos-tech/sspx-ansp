@@ -6,9 +6,8 @@ import { z } from "zod";
 import { requireAdmin } from "@/lib/auth/authorization";
 import { db } from "@/lib/db";
 import { donorPledges, donorReminderSends } from "@/lib/db/schema";
-import { occurrenceForMonth } from "@/lib/donor-recurrence";
 import { loadDocumentHeader } from "@/lib/documents/document-header-store";
-import { canRetryDonorReminder } from "@/lib/email/donor-reminder-policy";
+import { canRetryDonorReminder, ledgerDatedOccurrence } from "@/lib/email/donor-reminder-policy";
 import {
   DonorReminderTemplateError,
   renderDonorReminderPreview,
@@ -88,7 +87,8 @@ export async function getDonorReminderDashboard() {
     header,
     sends: rows.map((row) => {
       const pledge = byId.get(row.pledge_id);
-      const occurrence = pledge ? occurrenceForMonth(pledge, row.competencia) : null;
+      // The send row keeps the ledger's due date; a later day change does not move it.
+      const occurrence = pledge ? ledgerDatedOccurrence(pledge, row.competencia, row.due_date) : null;
       return {
         id: row.id,
         nome: pledge?.nome ?? "Benfeitor indisponível",
@@ -104,7 +104,7 @@ export async function getDonorReminderDashboard() {
         provider_call_started_at: row.provider_call_started_at,
         frozen_recipient: row.frozen_recipient,
         can_retry: row.status === "failed" && pledge?.lembrete_canal === "email" &&
-          occurrence?.dueDate === row.due_date && canRetryDonorReminder(occurrence, row.kind, now),
+          occurrence !== null && canRetryDonorReminder(occurrence, row.kind, now),
       };
     }),
   };

@@ -17,6 +17,7 @@ import { institutionalEmailAttachments } from "./institutional-email-attachments
 import {
   canRetryDonorReminder,
   classifyReminderProviderOutcome,
+  ledgerDatedOccurrence,
   selectScheduledDonorReminders,
 } from "./donor-reminder-policy";
 
@@ -63,9 +64,7 @@ async function context(
     where: eq(donorPledges.id, pledgeId),
   });
   if (!pledge || pledge.frequencia !== "mensal" || pledge.lembrete_canal !== "email") return null;
-  const occurrence = occurrenceForMonth(pledge, competence);
-  if (!occurrence) return null;
-  const schedule = scheduledReminder(occurrence, kind);
+  if (!occurrenceForMonth(pledge, competence)) return null;
   const ledger = await database.query.donorPaymentLedger.findFirst({
     columns: {
       id: true, due_date: true, expected_value: true,
@@ -77,7 +76,10 @@ async function context(
       eq(donorPaymentLedger.competencia, competence)
     ),
   });
-  if (!ledger || ledger.due_date !== occurrence.dueDate) return null;
+  if (!ledger) return null;
+  // The ledger row dates the month: a later day change keeps earlier rows on the old day.
+  const occurrence = ledgerDatedOccurrence(pledge, competence, ledger.due_date)!;
+  const schedule = scheduledReminder(occurrence, kind);
   return {
     pledge, occurrence, ledger,
     receiptUploaded: hasMonthlyReceipt(ledger),
@@ -183,6 +185,8 @@ export async function sendDonorReminder(
   if (!eligible) return { status: "expired" };
   let current = await database.query.donorReminderSends.findFirst({ where: key });
   if (current?.status === "sent") return knownResult(current);
+  // A send row frozen for another date must not deliver a stale message.
+  if (current && current.due_date !== eligible.ledger.due_date) return { status: "expired" };
   if (eligible.paid) return { status: "skipped_paid" };
   if (eligible.receiptUploaded) return { status: "skipped_receipt" };
   if (!eligible.scheduleEligible) return { status: "expired" };
@@ -282,7 +286,7 @@ export async function sendDonorReminder(
     await releaseForReceipt(database, reserved, current, token);
     return { status: "skipped_receipt" };
   }
-  if (!latest) {
+  if (!latest || !latest.scheduleEligible || latest.ledger.due_date !== eligible.ledger.due_date) {
     await database.update(donorReminderSends).set({
       status: "failed", error_code: "unknown", reservation_token: null,
       reservation_expires_at: null, updated_at: new Date().toISOString(),
@@ -426,33 +430,40 @@ export async function runDailyDonorReminders(now = new Date(), database: typeof 
     failed: 0, uncertain: 0, in_progress: 0, expired: 0, skipped_paid: 0,
     skipped_receipt: 0,
   };
-  const scheduled = pledges.flatMap((pledge) =>
-    selectScheduledDonorReminders(pledge, now).map((schedule) => ({ pledge, schedule }))
-  );
+  // Today's 10d and 5d targets fall in at most two months, both materialized above.
+  const today = saoPauloDate(now);
+  const targetMonths = [...new Set([10, 5].map((days) => {
+    const [year, month, day] = today.split("-").map(Number);
+    return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 7);
+  }))];
   const uploaded = new Set<string>();
   const paid = new Set<string>();
-  if (scheduled.length) {
+  const dueDates = new Map<string, string>();
+  if (pledges.length) {
     const ledgers = await database.query.donorPaymentLedger.findMany({
       columns: {
-        pledge_id: true, competencia: true,
+        pledge_id: true, competencia: true, due_date: true,
         receipt_path: true, receipt_name: true, receipt_uploaded_at: true,
         status: true, received_value: true,
       },
       where: and(
-        inArray(donorPaymentLedger.pledge_id, [...new Set(scheduled.map(({ pledge }) => pledge.id))]),
-        inArray(donorPaymentLedger.competencia,
-          [...new Set(scheduled.map(({ schedule }) => schedule.occurrence.competence))])
+        inArray(donorPaymentLedger.pledge_id, pledges.map(({ id }) => id)),
+        inArray(donorPaymentLedger.competencia, targetMonths)
       ),
     });
     for (const row of ledgers) {
-      if (hasMonthlyReceipt(row)) uploaded.add(`${row.pledge_id}:${row.competencia}`);
-      if (isBankConfirmed(row)) paid.add(`${row.pledge_id}:${row.competencia}`);
+      const key = `${row.pledge_id}:${row.competencia}`;
+      dueDates.set(key, row.due_date);
+      if (hasMonthlyReceipt(row)) uploaded.add(key);
+      if (isBankConfirmed(row)) paid.add(key);
     }
   }
   for (const pledge of pledges) {
-    const all = selectScheduledDonorReminders(pledge, now);
+    const dueDate = (competence: string) => dueDates.get(`${pledge.id}:${competence}`);
+    const all = selectScheduledDonorReminders(pledge, now, undefined, dueDate);
     const eligible = selectScheduledDonorReminders(pledge, now,
-      (competence) => uploaded.has(`${pledge.id}:${competence}`) || paid.has(`${pledge.id}:${competence}`));
+      (competence) => uploaded.has(`${pledge.id}:${competence}`) || paid.has(`${pledge.id}:${competence}`),
+      dueDate);
     counts.skipped_paid += all.filter(({ occurrence }) => paid.has(`${pledge.id}:${occurrence.competence}`)).length;
     counts.skipped_receipt += all.filter(({ occurrence }) => !paid.has(`${pledge.id}:${occurrence.competence}`) && uploaded.has(`${pledge.id}:${occurrence.competence}`)).length;
     for (const schedule of eligible) {

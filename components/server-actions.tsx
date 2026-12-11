@@ -15,6 +15,7 @@ import type * as DonorReportActions from "@/app/admin/_actions/donor-report-acti
 import type * as ObservationActions from "@/app/admin/_actions/observation-actions";
 import type * as StaffActions from "@/app/admin/_actions/staff-actions";
 import type * as DonorActions from "@/app/benfeitor/_actions/donor-actions";
+import type * as DonorSelfServiceActions from "@/app/benfeitor/_actions/donor-self-service-actions";
 import type * as FormActions from "@/app/form/_actions/form-actions";
 import type * as AuthActions from "@/app/login/_actions/auth-actions";
 import type * as ApplicantActions from "@/app/solicitar-bolsa/_actions/applicant-actions";
@@ -34,6 +35,7 @@ export type ServerActions = typeof AdminActions &
   typeof ObservationActions &
   typeof StaffActions &
   typeof DonorActions &
+  typeof DonorSelfServiceActions &
   typeof FormActions &
   typeof AuthActions &
   typeof ApplicantActions;

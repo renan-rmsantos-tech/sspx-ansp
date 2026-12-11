@@ -5,6 +5,9 @@ import { institutionalEmailAttachments } from "./institutional-email-attachments
 
 /** Origem pública dos links enviados por e-mail (`https://APP_HOST`). */
 export function applicantLinkOrigin(): string {
+  // Em desenvolvimento, DEV_APP_ORIGIN vence o APP_HOST para os links abrirem o app local.
+  const devOrigin = process.env.NODE_ENV !== "production" ? process.env.DEV_APP_ORIGIN?.trim() : undefined;
+  if (devOrigin) return devOrigin;
   const host = process.env.APP_HOST?.trim();
   if (host && !/[/:?#@\s]/.test(host)) return `https://${host}`;
   if (process.env.NODE_ENV !== "production") return process.env.DEV_APP_ORIGIN?.trim() || "http://localhost:3000";
@@ -39,6 +42,8 @@ export function renderApplicantEmail(email: ApplicantEmail, header?: Parameters<
  * o fluxo possa ser testado localmente.
  */
 export async function sendApplicantEmail(email: ApplicantEmail): Promise<void> {
+  const mailpit = process.env.NODE_ENV !== "production" ? process.env.MAILPIT_URL?.trim() : undefined;
+  if (mailpit) return sendToMailpit(mailpit, email);
   const apiKey = process.env.RESEND_API_KEY?.trim();
   const from = process.env.RESEND_FROM?.trim();
   if (!apiKey || !from) {
@@ -62,4 +67,32 @@ export async function sendApplicantEmail(email: ApplicantEmail): Promise<void> {
   );
   if (error) throw new Error(error.message);
   if (!data?.id) throw new Error("O Resend não confirmou o recebimento da mensagem.");
+}
+
+/** Só em desenvolvimento: entrega a mensagem completa à API de envio do Mailpit. */
+async function sendToMailpit(baseUrl: string, email: ApplicantEmail): Promise<void> {
+  const header = await loadDocumentHeader();
+  const { html, text } = renderApplicantEmail(email, header);
+  const from = process.env.RESEND_FROM?.trim() ?? "";
+  const match = /^(.*?)\s*<([^<>\s]+)>$/.exec(from);
+  const attachments = institutionalEmailAttachments(html, header.mostrar_selo) ?? [];
+  const response = await fetch(new URL("/api/v1/send", baseUrl), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      From: match ? { Name: match[1].replace(/^"|"$/g, ""), Email: match[2] } : { Email: from || "dev@localhost" },
+      To: [{ Email: email.to }],
+      Subject: email.subject,
+      Text: text,
+      HTML: html,
+      Attachments: attachments.map((item) => ({
+        Content: item.content.toString("base64"),
+        Filename: item.filename,
+        ContentType: item.contentType,
+        ContentID: item.contentId,
+      })),
+    }),
+    signal: AbortSignal.timeout(5_000),
+  });
+  if (!response.ok) throw new Error(`Mailpit recusou a mensagem (${response.status}).`);
 }

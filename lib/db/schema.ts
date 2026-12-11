@@ -456,6 +456,7 @@ export const donorPledges = pgTable(
   },
   (t) => [
     index("donor_pledges_created_at_idx").on(t.created_at),
+    index("donor_pledges_email_lower_idx").on(sql`lower(${t.email})`),
     check(
       "donor_pledges_residence_state_check",
       sql`${t.residence_state} is null or ${t.residence_state} in ('AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO')`
@@ -467,6 +468,50 @@ export const donorPledges = pgTable(
     check(
       "donor_pledges_dia_vencimento_check",
       sql`(${t.frequencia} = 'mensal' and ${t.dia_vencimento} is not null and ${t.dia_vencimento} between 1 and 31) or (${t.frequencia} = 'unica' and ${t.dia_vencimento} is null)`
+    ),
+  ]
+);
+
+/** Links de acesso do benfeitor ao autoatendimento: uso único, guardados só como hash. */
+export const donorAccessTokens = pgTable(
+  "donor_access_tokens",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    /** E-mail em minúsculas; vale para todos os cadastros com esse e-mail. */
+    email: text("email").notNull(),
+    token_hash: text("token_hash").notNull(),
+    expires_at: timestamp("expires_at", { withTimezone: true, mode: "string" }).notNull(),
+    used_at: timestamp("used_at", { withTimezone: true, mode: "string" }),
+    created_at: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("donor_access_tokens_hash_idx").on(t.token_hash),
+    index("donor_access_tokens_email_idx").on(t.email, t.created_at),
+  ]
+);
+
+/** Histórico das alterações de um cadastro de benfeitor: o `valor` antigo some da linha. */
+export const donorPledgeChanges = pgTable(
+  "donor_pledge_changes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    pledge_id: uuid("pledge_id")
+      .notNull()
+      .references(() => donorPledges.id, { onDelete: "cascade" }),
+    actor: text("actor").$type<"donor" | "admin">().notNull(),
+    field: text("field").notNull(),
+    old_value: text("old_value"),
+    new_value: text("new_value"),
+    /** Primeira competência atingida, quando a alteração não vale de imediato. */
+    effective_from: text("effective_from"),
+    created_at: timestamp("created_at", { withTimezone: true, mode: "string" }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("donor_pledge_changes_pledge_idx").on(t.pledge_id, t.created_at),
+    check("donor_pledge_changes_actor_check", sql`${t.actor} in ('donor', 'admin')`),
+    check(
+      "donor_pledge_changes_effective_from_check",
+      sql`${t.effective_from} is null or ${t.effective_from} ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'`
     ),
   ]
 );
